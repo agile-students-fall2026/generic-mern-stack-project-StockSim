@@ -30,8 +30,8 @@ Sprint 0 roles:
 
 - Hanzalah Siraj - Product Owner, GitHub: [hanza-siraj](https://github.com/hanza-siraj)
 - Abhishek Subedi - Scrum Master, GitHub: [zho29](https://github.com/zho29)
-- Brittany (Yutong) Liu - GitHub: [brittany660016](https://github.com/brittany660016)
 - Sam Fiallos - GitHub: [samthropic](https://github.com/samthropic)
+- Brittany (Yutong) Liu - GitHub: [brittany660016](https://github.com/brittany660016)
 
 Sprint 1 roles:
 
@@ -46,6 +46,14 @@ Sprint 2 roles:
 - Hanzalah Siraj - Scrum Master, GitHub: [hanza-siraj](https://github.com/hanza-siraj)
 - Sam Fiallos - GitHub: [samthropic](https://github.com/samthropic)
 - Brittany (Yutong) Liu - GitHub: [brittany660016](https://github.com/brittany660016)
+
+Sprint 3 roles:
+
+- Brittany (Yutong) Liu - Product Owner, GitHub: [brittany660016](https://github.com/brittany660016)
+- Sam Fiallos - Scrum Master, GitHub: [samthropic](https://github.com/samthropic)
+- Hanzalah Siraj - GitHub: [hanza-siraj](https://github.com/hanza-siraj)
+- Abhishek Subedi - GitHub: [zho29](https://github.com/zho29)
+
 
 ## Contributing
 

@@ -13,13 +13,18 @@ For Sprint 0:
 
 For Sprint 1:
 
-- **Scrum Master:** Sam Fiallos (`samthropic`)
-- **Product Owner:** Brittany (Yutong) Liu (`brittany660016`)
+- **Scrum Master:** Brittany (Yutong) Liu (`brittany660016`)
+- **Product Owner:** Sam Fiallos (`samthropic`)
 
 For Sprint 2:
 
 - **Scrum Master:** Hanzalah Siraj (`hanza-siraj`)
 - **Product Owner:** Abhishek Subedi (`Zho29`)
+
+For Sprint 3:
+
+- **Scrum Master:** Sam Fiallos (`samthropic`)
+- **Product Owner:** Brittany (Yutong) Liu (`brittany660016`)
 
 These roles rotate each sprint. All members, including the Scrum Master and Product Owner, also do design and development work.
 
