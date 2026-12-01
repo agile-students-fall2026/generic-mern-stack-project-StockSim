@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { watchlistRequest } from './accountWatchlist.js'
-
-const price = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
-const change = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero', maximumFractionDigits: 6 })
+import { formatWatchlistQuote, watchlistRequest } from './accountWatchlist.js'
 
 export default function AccountWatchlist() {
   const [state, setState] = useState({ loading: true, items: [] })
@@ -52,9 +49,7 @@ export default function AccountWatchlist() {
       {state.items.map(item => <li key={item.symbol} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
         <div>
           <Link className="font-semibold" to={`/market/quotes/${encodeURIComponent(item.symbol)}`}>{item.symbol}</Link>
-          <p className="text-sm text-muted">{item.quoteStatus === 'available' && Number.isFinite(item.price) && Number.isFinite(item.change)
-            ? `Closing price ${price.format(item.price)} · Daily change ${change.format(item.change)}`
-            : 'Quote currently unavailable'}</p>
+          <p className="text-sm text-muted">{formatWatchlistQuote(item)}</p>
         </div>
         <button type="button" className="rounded-xl border border-border px-4 py-2" disabled={removing !== null} onClick={() => remove(item.symbol)}>
           {removing === item.symbol ? `Removing ${item.symbol}…` : `Remove ${item.symbol}`}
