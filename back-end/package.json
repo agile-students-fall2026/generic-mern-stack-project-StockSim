@@ -11,7 +11,8 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "test": "mocha \"test/**/*.test.js\"",
     "test:coverage": "c8 npm test",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test:mongodb": "node --env-file-if-exists=.env node_modules/mocha/bin/mocha.js \"integration/mongoConnection.test.js\""
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
