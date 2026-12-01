@@ -456,6 +456,20 @@ The c8 command reports coverage for all
 backend source files, writes an HTML report to `back-end/coverage/index.html`,
 and enforces the course's minimum 10% coverage requirement.
 
+### MongoDB connection check
+
+After setting `MONGODB_URI` in the ignored `back-end/.env`, run from `back-end/`:
+
+```bash
+npm run test:mongodb
+```
+
+This optional integration test opens a real Mongoose connection, sends a MongoDB
+`ping`, and closes the connection even if the check fails. It does not create or
+change application data. A missing URI or failed connection makes the command
+fail without printing database credentials. It is separate from `npm test`, so
+normal backend tests do not require an Atlas account or external network access.
+
 ### Stock search API (#87)
 
 `GET /api/stocks/search?q=Apple` searches company names or ticker symbols using
