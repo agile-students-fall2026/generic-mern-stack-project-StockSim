@@ -123,14 +123,16 @@ request errors. Refresh restores the HttpOnly cookie session via `/api/auth/me`;
 logout revokes it on the server. JWTs and passwords are not stored in browser
 storage. Restarting Express removes all temporary accounts and sessions.
 
-Forgot password and `/account/reset-password` request an email link. Without
-SMTP, inspect the newest private `back-end/.mail/*.json` preview and open its
-`text` link in the browser. To use a browser inbox, configure a private Ethereal
-SMTP account as described in README and log in at https://ethereal.email/login
-with its credentials from your local `.env`. Messages are captured in Ethereal
-rather than delivered to the dummy recipient or written to the JSON outbox. `/reset-password#token=...` removes the fragment
-from history, accepts matching new passwords, and requires login again after
-success. Do not commit `.env`, mail previews, or reset tokens.
+Forgot password and `/account/reset-password` send a reset link through Brevo.
+Configure `MAIL_PROVIDER=brevo`, the Brevo SMTP login and SMTP key, and a verified
+`MAIL_FROM` sender in your ignored `back-end/.env`, as described in README. Set
+`FRONTEND_ORIGIN` to your frontend URL. Register the recipient in StockSim, request
+a reset, and open the message in that recipient's inbox. The
+`/reset-password#token=...` page removes the fragment from history, accepts
+matching new passwords, and requires login again after success. Keep the
+backend running because restarting invalidates in-memory reset tokens. Do not
+commit `.env`, SMTP keys, or reset tokens. Automated tests use fake transports
+and never send real email.
 
 Market data and learning/leaderboard samples remain demos. Practice portfolios
 persist per user ID in browser localStorage; this is not database persistence.
