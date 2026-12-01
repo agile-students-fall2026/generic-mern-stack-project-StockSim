@@ -183,10 +183,9 @@ password-reset links (default `http://localhost:5173`).
 - Account and Profile display the current user's public details. Logout calls
   the server before clearing local auth state; a failed request offers retry.
   JWTs and passwords are never stored in localStorage or sessionStorage.
-- Forgot password and Account → Reset password request an email link. With
-  Ethereal configured, open the message in its browser inbox (setup below).
-  Without SMTP, open the newest `back-end/.mail/*.json` and copy the URL from
-  its `text` field into the browser. `/reset-password#token=...` reads the token into
+- Forgot password and Account → Reset password send an email link through Brevo
+  to the registered recipient. Configure Brevo as described below, then open the
+  message in that recipient's inbox. `/reset-password#token=...` reads the token into
   page memory and removes it from the address bar. Submit matching passwords,
   then log in again. Reloading after the fragment is removed requires reopening
   the email link. Invalid or expired links offer a new request.
@@ -356,83 +355,45 @@ only one concurrent reset. An account-version check prevents overwriting a
 password changed concurrently. Validation or storage failures do not consume a
 still-valid link; a superseded link is never resurrected.
 
-#### Development email outbox
+#### Brevo password-reset delivery
 
-No email account is needed for local testing. When `SMTP_HOST` is empty, emails
-are generated with Nodemailer's JSON transport into `back-end/.mail/*.json`.
-Open the newest file in an editor and read its `text` field for the reset link.
-These are local previews; they are not delivered to a real inbox. The directory
-is private (0700), files are private (0600), the directory is Git-ignored, and
-there is no HTTP route serving it. Do not copy real reset links into issues or
-commit preview files.
-
-Keep the backend running and first register the sample account using the
-registration request above. Then request a link:
-
-```bash
-curl -i http://localhost:3001/api/auth/forgot-password \
-  -H 'Content-Type: application/json' \
-  --data '{"email":"jordan@example.com"}'
-```
-
-After the preview appears in `back-end/.mail`, copy the 64-character value after
-`#token=` into `reset_token` in another terminal, then submit it:
-
-```bash
-reset_token='COPY_TOKEN_HERE'
-curl -i http://localhost:3001/api/auth/reset-password \
-  -H 'Content-Type: application/json' \
-  --data "{\"token\":\"$reset_token\",\"password\":\"new-practice-password\",\"confirmPassword\":\"new-practice-password\"}"
-```
-
-Expect `200`. Submitting that same token again returns `400`; logging in with
-the old password returns `401`, while `new-practice-password` works. Users,
-active sessions, reset tokens, and queued delivery work are in memory and reset
-on server restart. Email preview files may remain on disk but old links stop
-working. Automatic development restarts also clear this temporary state.
-
-#### Ethereal browser inbox for demos
-
-For a free browser inbox, create a test SMTP account at
-[ethereal.email](https://ethereal.email/) and copy its settings into the ignored
-`back-end/.env`. Each developer should create their own test account; do not
-share or commit its credentials. No additional dependencies are needed.
+The existing reset flow can deliver real email through Brevo. Create and verify
+an approved sender in Brevo, then copy the SMTP login and generate an **SMTP key**
+from its SMTP settings. The SMTP key is different from the Brevo account password
+or an API key. Configure only the ignored `back-end/.env`:
 
 ```dotenv
-SMTP_HOST=smtp.ethereal.email
+MAIL_PROVIDER=brevo
+SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
-SMTP_USER=YOUR_ETHEREAL_USERNAME
-SMTP_PASS=YOUR_ETHEREAL_PASSWORD
-MAIL_FROM="StockSim <YOUR_ETHEREAL_USERNAME>"
+SMTP_USER=YOUR_BREVO_SMTP_LOGIN
+SMTP_PASS=YOUR_BREVO_SMTP_KEY
+MAIL_FROM="StockSim <YOUR_VERIFIED_SENDER_EMAIL>"
 FRONTEND_ORIGIN=http://127.0.0.1:5173
 ```
 
-Restart the backend after changing `.env`, then open http://127.0.0.1:5173.
-Register a dummy address such as `user123@example.com` and request a reset.
-Sign in at [Ethereal](https://ethereal.email/login) using `SMTP_USER` and
-`SMTP_PASS` from your local `.env`, then open its Messages inbox and the reset
-email. Click the link to set a new password; the old password must stop working.
-The account must exist in the currently running StockSim backend first.
+Brevo mode defaults to the relay above and port 587, requires credentials and an
+explicit sender, and requires TLS even during development. Port 465 uses implicit
+TLS; port 2525 is also supported. Keep `MAIL_PROVIDER=brevo`, as shown in
+`.env.example`. An incomplete Brevo configuration fails at startup.
 
-Ethereal captures SMTP messages addressed to real or made-up recipients. It
-never delivers them to Gmail or other real inboxes. In this mode, messages are
-in Ethereal rather than the local JSON outbox. The browser still gets the same
-generic recovery response, without SMTP credentials or reset tokens. Use dummy
-data for this development-only mailbox. Keep the backend running while testing;
-a restart invalidates temporary accounts and reset links.
+Restart the backend after changing `.env`. Register the recipient address in
+StockSim, request a reset on `/forgot-password`, and open the received link to
+set a new password. `MAIL_FROM` is the verified sender; `SMTP_USER` is the technical
+Brevo login; the reset form supplies the registered recipient. No email templates
+need to be created in Brevo: the backend builds the message and one-time link.
+Keep the exact frontend origin in `FRONTEND_ORIGIN` so the link opens this app.
 
-#### Optional SMTP delivery
+If SMTP returns `525 Unauthorized IP address`, add the backend's outbound public
+IP under Brevo Settings → Security → Authorized IPs. A successful SMTP login alone
+does not prove sender approval or inbox delivery. Check Brevo Transactional logs
+and the recipient's Spam folder when testing delivery. For reliable delivery,
+authenticate a domain you control; Gmail domains cannot be authenticated by you,
+and Brevo may replace unverified/free-domain sender addresses.
 
-For delivery through a development SMTP server or email provider, configure
-`SMTP_HOST`, `SMTP_PORT` (default 587; 465 uses implicit TLS), `SMTP_USER`,
-`SMTP_PASS`, and `MAIL_FROM` in the ignored backend `.env`. Credentials must be
-provided together when authentication is used. Production requires SMTP
-configuration and TLS, and never falls back to local preview files. Connection,
-greeting, and socket timeouts are bounded. Transport debugging is disabled to
-avoid logging credentials or reset messages. Tests use local previews or injected
-transports and do not use external SMTP. Verify delivery separately whenever
-you configure a provider; Ethereal captures test mail rather than delivering
-it to recipients.
+See [Brevo SMTP configuration](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP)
+and [sender setup](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email).
+Automated mailer tests use fake transports and never send real email.
 
 The reset implementation follows the
 [OWASP forgot-password guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
