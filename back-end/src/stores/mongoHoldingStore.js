@@ -42,7 +42,8 @@ const Trade = connection.model('Trade', tradeSchema, 'trades')
       return Holding.find({ userId }).select('symbol name shares averagePrice -_id').lean()
     },
     async listTrades(userId) {
-      return Trade.find({ userId }).sort({ createdAt: 1 }).select('symbol name side shares price total createdAt -_id').lean()
+      const trades = await Trade.find({ userId }).sort({ createdAt: -1 }).select('symbol name side shares price total createdAt').lean()
+      return trades.map(({ _id, ...trade }) => ({ id: _id.toString(), ...trade }))
     },
     async applyTrade(userId, { symbol, name, side, shares, price }) {
       const total = shares * price
