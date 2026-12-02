@@ -9,11 +9,12 @@ import { createWatchlistRouter } from './routes/watchlist.js'
 import { createSavedQuote, createStocksRouter } from './routes/stocks.js'
 import { createMemoryUserStore } from './stores/memoryUserStore.js'
 import { createHoldingsRouter } from './routes/holdings.js'
+import { createTradesRouter } from './routes/trades.js'
 import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -38,10 +39,35 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
       error: { code: 'WATCHLIST_NOT_CONFIGURED', message: 'Account watchlist storage is not configured.' },
     }))
   }
-  app.use('/api/holdings', createHoldingsRouter())
+  if (holdingStore) {
+    app.use('/api/holdings', requireAuth(userStore, sessions), createHoldingsRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+    }))
+  } else {
+    app.use('/api/holdings', createHoldingsRouter())
+  }
+  if (holdingStore) {
+    app.use('/api/trades', requireAuth(userStore, sessions), createTradesRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+      quote,
+    }))
+  } else {
+    app.use('/api/trades', (_req, res) => res.status(503).json({
+      error: { code: 'TRADES_NOT_CONFIGURED', message: 'Trading storage is not configured.' },
+    }))
+  }
   app.use('/api/lessons', createLessonsRouter())
   app.use('/api/glossary', createGlossaryRouter())
-  app.use('/api/portfolio', createPortfolioRouter())
+  if (holdingStore) {
+    app.use('/api/portfolio', requireAuth(userStore, sessions), createPortfolioRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+    }))
+  } else {
+    app.use('/api/portfolio', createPortfolioRouter())
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } })
