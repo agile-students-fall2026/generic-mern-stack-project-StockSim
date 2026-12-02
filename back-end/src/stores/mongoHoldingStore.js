@@ -76,9 +76,9 @@ const Trade = connection.model('Trade', tradeSchema, 'trades')
         if (!updated) throw new TradeError('INSUFFICIENT_SHARES', 'Not enough shares to sell.')
       }
       const trade = { symbol, name, side, shares, price, total, createdAt: new Date().toISOString() }
-      await Trade.create({ userId, ...trade })
+      const created = await Trade.create({ userId, ...trade })
       const cash = await cashFor(userId)
-      return { trade, cash }
+      return { trade: { id: created._id.toString(), ...trade }, cash }
     },
     cash: cashFor,
     close: () => connection.close(),

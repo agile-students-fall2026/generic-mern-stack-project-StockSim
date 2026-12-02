@@ -10,35 +10,42 @@ export default function useDbAccount() {
   useEffect(() => {
     if (!authenticated) return undefined
     const controller = new AbortController()
-    Promise.all([
-      portfolioApi.holdings({ signal: controller.signal }),
-      portfolioApi.summary({ signal: controller.signal }),
-      portfolioApi.trades({ signal: controller.signal }),
-    ]).then(([holdings, summary, trades]) => {
-      if (controller.signal.aborted) return
-      setState({
-        done: true,
-        error: null,
-        account: {
-          cashCents: Math.round(summary.cash * 100),
-          holdings: Object.fromEntries(holdings.map((holding) => [holding.symbol, holding.shares])),
-          watchlist: [],
-          trades: trades.map((trade) => ({
-            id: trade.id,
-            date: trade.createdAt,
-            symbol: trade.symbol,
-            side: trade.side,
-            shares: trade.shares,
-            price: trade.price,
-            totalCents: Math.round(trade.total * 100),
-          })),
-        },
+    function load() {
+      Promise.all([
+        portfolioApi.holdings({ signal: controller.signal }),
+        portfolioApi.summary({ signal: controller.signal }),
+        portfolioApi.trades({ signal: controller.signal }),
+      ]).then(([holdings, summary, trades]) => {
+        if (controller.signal.aborted) return
+        setState({
+          done: true,
+          error: null,
+          account: {
+            cashCents: Math.round(summary.cash * 100),
+            holdings: Object.fromEntries(holdings.map((holding) => [holding.symbol, holding.shares])),
+            watchlist: [],
+            trades: trades.map((trade) => ({
+              id: trade.id,
+              date: trade.createdAt,
+              symbol: trade.symbol,
+              side: trade.side,
+              shares: trade.shares,
+              price: trade.price,
+              totalCents: Math.round(trade.total * 100),
+            })),
+          },
+        })
+      }, (error) => {
+        if (controller.signal.aborted) return
+        setState({ done: true, account: null, error: error.message })
       })
-    }, (error) => {
-      if (controller.signal.aborted) return
-      setState({ done: true, account: null, error: error.message })
-    })
-    return () => controller.abort()
+    }
+    load()
+    window.addEventListener('stocksim:trades-changed', load)
+    return () => {
+      controller.abort()
+      window.removeEventListener('stocksim:trades-changed', load)
+    }
   }, [authenticated])
 
   return {

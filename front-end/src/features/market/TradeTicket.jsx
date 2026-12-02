@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { usePractice } from './PracticeContext.js'
+import useDbAccount from './useDbAccount.js'
+import portfolioApi from '../../services/portfolioApi.js'
 import { money } from './market.js'
 import { validateTrade } from './practice.js'
 import usePageHeading from './usePageHeading.js'
 
 export default function TradeTicket({ stock, side }) {
-  const { account, trade } = usePractice()
+  const { account: practiceAccount, trade } = usePractice()
+  const db = useDbAccount()
+  const account = (db.authenticated && db.account) || practiceAccount
   const [quantity, setQuantity] = useState('')
   const [review, setReview] = useState(null)
   const [receipt, setReceipt] = useState(null)
@@ -23,12 +27,20 @@ export default function TradeTicket({ stock, side }) {
     setError(message)
     if (!message) setReview({ ...stock, orderId: crypto.randomUUID() })
   }
-  function confirmTrade() {
+  async function confirmTrade() {
     if (submitted.current) return
     if (stock.price !== review.price) { setError('The quote changed. Edit quantity and review the updated estimate.'); return }
     submitted.current = true
-    try { setReceipt(trade(review, side, quantity, review.orderId)); setError(null) }
-    catch (cause) { setError(cause.message); submitted.current = false }
+    try {
+      if (db.authenticated) {
+        const result = await portfolioApi.trade({ symbol: stock.symbol, side, shares: Number(quantity) })
+        window.dispatchEvent(new Event('stocksim:trades-changed'))
+        setReceipt({ id: result.trade.id, side, shares: result.trade.shares, totalCents: Math.round(result.trade.total * 100) })
+      } else {
+        setReceipt(trade(review, side, quantity, review.orderId))
+      }
+      setError(null)
+    } catch (cause) { setError(cause.message); submitted.current = false }
   }
   return <section className="max-w-xl">
     <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight">{title}</h1>
