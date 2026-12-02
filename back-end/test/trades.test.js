@@ -71,3 +71,37 @@ describe('POST /api/trades', () => {
     expect(response.body.error.code).to.equal('INSUFFICIENT_SHARES')
   })
 })
+
+describe('GET /api/trades', () => {
+  it('rejects requests without a login', async () => {
+    const dbApp = dbAppWith({
+      holdingStore: { async listTrades() { throw new Error('store must not be called when logged out') } },
+      quote: async () => ({ price: 140 }),
+    })
+
+    await request(dbApp).get('/api/trades').expect(401)
+  })
+
+  it('returns the logged-in user\'s trades from the store', async () => {
+    const userStore = createMemoryUserStore()
+    const seenByStore = []
+    const trades = [
+      { symbol: 'AAPL', name: 'AAPL', side: 'buy', shares: 10, price: 140, total: 1400, createdAt: '2026-11-30T15:00:00.000Z' },
+      { symbol: 'AAPL', name: 'AAPL', side: 'sell', shares: 2, price: 150, total: 300, createdAt: '2026-12-01T15:00:00.000Z' },
+    ]
+    const holdingStore = {
+      async listTrades(userId) {
+        seenByStore.push(userId)
+        return trades
+      },
+    }
+    const dbApp = dbAppWith({ userStore, holdingStore, quote: async () => ({ price: 140 }) })
+    const agent = await registeredAgent(dbApp)
+
+    const response = await agent.get('/api/trades').expect(200)
+
+    expect(response.body).to.deep.equal(trades)
+    const user = await userStore.findByEmail('trader@example.com')
+    expect(seenByStore).to.deep.equal([user.id])
+  })
+})

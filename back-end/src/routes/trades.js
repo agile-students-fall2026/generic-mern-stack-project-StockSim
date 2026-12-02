@@ -5,6 +5,14 @@ import { TradeError } from '../stores/mongoHoldingStore.js'
 
 export function createTradesRouter({ store, quote, getAuthenticatedUserId }) {
   const router = Router()
+  router.get('/', async (req, res, next) => {
+    try {
+      const trades = await store.listTrades(getAuthenticatedUserId(req))
+      res.json(trades)
+    } catch (error) {
+      next(error)
+    }
+  })
 
   router.post('/',
     body('symbol').isString().trim().isLength({ min: 1, max: 12 }).matches(/^[A-Za-z.]+$/),
