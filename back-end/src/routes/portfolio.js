@@ -1,29 +1,41 @@
 import { Router } from 'express'
-import { getHoldings } from './holdings.js'
+import { getHoldings, withValues } from './holdings.js'
 
 // Mock account values for testing only
 const startingCash = 10000
 const cash = 7000
 
-function getPortfolioSummary() {
-  const holdingsList = getHoldings()
+export function summarize(holdingsList, cashAmount) {
   const hasMissingPrice = holdingsList.some((holding) => holding.marketValue === null)
 
   const holdingsValue = hasMissingPrice
     ? null
     : holdingsList.reduce((sum, holding) => sum + holding.marketValue, 0)
-  const totalValue = holdingsValue === null ? null : cash + holdingsValue
+  const totalValue = holdingsValue === null ? null : cashAmount + holdingsValue
   const profitLoss = totalValue === null ? null : totalValue - startingCash
   const returnPercent = profitLoss === null ? null : (profitLoss / startingCash) * 100
 
-  return { holdingsValue, cash, totalValue, profitLoss, returnPercent }
+  return { holdingsValue, cash: cashAmount, totalValue, profitLoss, returnPercent }
 }
 
-export function createPortfolioRouter() {
+function getPortfolioSummary() {
+  return summarize(getHoldings(), cash)
+}
+
+export function createPortfolioRouter({ store, getAuthenticatedUserId } = {}) {
   const router = Router()
 
-  router.get('/summary', (req, res) => {
-    res.json(getPortfolioSummary())
+  router.get('/summary', async (req, res, next) => {
+    if (!store) {
+      res.json(getPortfolioSummary())
+      return
+    }
+    try {
+      const rows = await store.list(getAuthenticatedUserId(req))
+      res.json(summarize(withValues(rows), cash))
+    } catch (error) {
+      next(error)
+    }
   })
 
   return router

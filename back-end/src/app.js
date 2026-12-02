@@ -48,7 +48,14 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
   }
   app.use('/api/lessons', createLessonsRouter())
   app.use('/api/glossary', createGlossaryRouter())
-  app.use('/api/portfolio', createPortfolioRouter())
+  if (holdingStore) {
+    app.use('/api/portfolio', requireAuth(userStore, sessions), createPortfolioRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+    }))
+  } else {
+    app.use('/api/portfolio', createPortfolioRouter())
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } })
