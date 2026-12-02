@@ -13,7 +13,7 @@ import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -38,7 +38,14 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
       error: { code: 'WATCHLIST_NOT_CONFIGURED', message: 'Account watchlist storage is not configured.' },
     }))
   }
-  app.use('/api/holdings', createHoldingsRouter())
+  if (holdingStore) {
+    app.use('/api/holdings', requireAuth(userStore, sessions), createHoldingsRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+    }))
+  } else {
+    app.use('/api/holdings', createHoldingsRouter())
+  }
   app.use('/api/lessons', createLessonsRouter())
   app.use('/api/glossary', createGlossaryRouter())
   app.use('/api/portfolio', createPortfolioRouter())

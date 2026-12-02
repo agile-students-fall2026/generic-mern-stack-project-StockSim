@@ -1,18 +1,21 @@
 import 'dotenv/config'
 import { createApp } from './app.js'
 import { connectAccountStore } from './stores/mongoAccountStore.js'
+import { connectHoldingStore } from './stores/mongoHoldingStore.js'
 
 const mongoUri = process.env.MONGODB_URI
 let accountStores
+let holdingStore
 if (mongoUri) {
   try {
     accountStores = await connectAccountStore(mongoUri)
+    holdingStore = await connectHoldingStore(mongoUri)
   } catch {
     console.error('Could not connect to the StockSim database. Check MONGODB_URI and Atlas access.')
     process.exit(1)
   }
 }
-const app = createApp(accountStores)
+const app = createApp({ ...accountStores, holdingStore })
 
 const port = Number(process.env.PORT || 3001)
 
