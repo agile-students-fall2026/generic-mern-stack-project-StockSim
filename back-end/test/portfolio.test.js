@@ -34,6 +34,10 @@ describe('GET /api/portfolio/summary with a database holding store', () => {
         seenByStore.push(userId)
         return [{ symbol: 'AAPL', name: 'Apple Inc.', shares: 10, averagePrice: 150 }]
       },
+      async cash(userId) {
+        seenByStore.push(userId)
+        return 8600
+      },
     }
     const dbApp = createApp({ userStore, sessions: createSessionService({ production: false }), holdingStore })
     const agent = request.agent(dbApp)
@@ -46,9 +50,9 @@ describe('GET /api/portfolio/summary with a database holding store', () => {
 
     const response = await agent.get('/api/portfolio/summary').expect(200)
 
-    expect(response.body).to.include({ holdingsValue: 1800, cash: 7000, totalValue: 8800, profitLoss: -1200 })
-    expect(response.body.returnPercent).to.be.closeTo(-12, 0.0001)
+    expect(response.body).to.include({ holdingsValue: 1800, cash: 8600, totalValue: 10400, profitLoss: 400 })
+    expect(response.body.returnPercent).to.be.closeTo(4, 0.0001)
     const user = await userStore.findByEmail('learner@example.com')
-    expect(seenByStore).to.deep.equal([user.id])
+    expect(seenByStore).to.deep.equal([user.id, user.id])
   })
 })

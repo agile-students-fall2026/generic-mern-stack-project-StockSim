@@ -31,8 +31,10 @@ export function createPortfolioRouter({ store, getAuthenticatedUserId } = {}) {
       return
     }
     try {
-      const rows = await store.list(getAuthenticatedUserId(req))
-      res.json(summarize(withValues(rows), cash))
+      const userId = getAuthenticatedUserId(req)
+      const rows = await store.list(userId)
+      const cashAmount = await store.cash(userId)
+      res.json(summarize(withValues(rows), cashAmount))
     } catch (error) {
       next(error)
     }

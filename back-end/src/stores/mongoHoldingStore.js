@@ -79,6 +79,7 @@ const Trade = connection.model('Trade', tradeSchema, 'trades')
       const cash = await cashFor(userId)
       return { trade, cash }
     },
+    cash: cashFor,
     close: () => connection.close(),
   }
 }
