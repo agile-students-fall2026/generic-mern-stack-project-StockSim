@@ -9,6 +9,7 @@ import { createWatchlistRouter } from './routes/watchlist.js'
 import { createSavedQuote, createStocksRouter } from './routes/stocks.js'
 import { createMemoryUserStore } from './stores/memoryUserStore.js'
 import { createHoldingsRouter } from './routes/holdings.js'
+import { createTradesRouter } from './routes/trades.js'
 import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
@@ -45,6 +46,17 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
     }))
   } else {
     app.use('/api/holdings', createHoldingsRouter())
+  }
+  if (holdingStore) {
+    app.use('/api/trades', requireAuth(userStore, sessions), createTradesRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: holdingStore,
+      quote,
+    }))
+  } else {
+    app.use('/api/trades', (_req, res) => res.status(503).json({
+      error: { code: 'TRADES_NOT_CONFIGURED', message: 'Trading storage is not configured.' },
+    }))
   }
   app.use('/api/lessons', createLessonsRouter())
   app.use('/api/glossary', createGlossaryRouter())
