@@ -265,6 +265,12 @@ when authentication is missing, expired, invalid, or revoked. The reusable
 `requireAuth` middleware can protect additional backend routes when those are
 integrated. Query-string and Bearer tokens are not accepted; this API uses cookies.
 
+To review the JWT flow, start with [sessions.js](back-end/src/services/sessions.js)
+for signing and verification, [auth.js](back-end/src/routes/auth.js) for cookie
+creation and logout, and [requireAuth.js](back-end/src/middleware/requireAuth.js)
+for protected access. From `back-end/`, run
+`npx mocha test/sessions.test.js test/auth.test.js` for the focused JWT and login tests.
+
 `POST /api/auth/logout` revokes that session and clears its cookie, returning
 `204` even if already logged out. Copying the old JWT does not bypass logout.
 Another login from the same browser replaces its existing session; separately
