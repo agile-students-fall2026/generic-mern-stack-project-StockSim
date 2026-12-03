@@ -89,6 +89,23 @@ describe('Unmounted watchlist router', () => {
     await request(instance).post('/watchlist?userId=alice').set('X-User-Id', 'alice').send({ symbol: 'AAPL' }).expect(401)
   })
 
+  it('rejects invalid ticker adds and removals without changing saved symbols', async () => {
+    const instance = express().use(express.json()).use('/watchlist', createWatchlistRouter({
+      getAuthenticatedUserId: () => 'alice',
+      quote: async () => assert.fail('unexpected quote'),
+      store: {
+        list: () => assert.fail('unexpected list'),
+        add: () => assert.fail('unexpected add'),
+        remove: () => assert.fail('unexpected remove'),
+      },
+    }))
+
+    const added = await request(instance).post('/watchlist').send({ symbol: 'AA PL' }).expect(400)
+    const removed = await request(instance).delete('/watchlist/AA%20PL').expect(400)
+    assert.equal(added.body.error.code, 'INVALID_SYMBOL')
+    assert.equal(removed.body.error.code, 'INVALID_SYMBOL')
+  })
+
   it('adds, deduplicates and removes by session user while retaining symbols without quotes', async () => {
     const records = new Map()
     const list = id => records.get(id) ?? []

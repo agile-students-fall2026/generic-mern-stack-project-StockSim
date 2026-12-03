@@ -59,6 +59,43 @@ describe('POST /api/trades', () => {
     expect(response.body.trade).to.include({ symbol: 'AAPL', side: 'buy', shares: 5, price: 140, total: 700 })
   })
 
+  it('accepts a normalized ticker with punctuation, just like the watchlist', async () => {
+    const dbApp = dbAppWith({
+      holdingStore: {
+        async applyTrade(_userId, trade) {
+          return { trade, cash: 9860 }
+        },
+      },
+      quote: async symbol => {
+        expect(symbol).to.equal('BRK-B')
+        return { price: 140 }
+      },
+    })
+    const agent = await registeredAgent(dbApp)
+
+    const response = await agent.post('/api/trades')
+      .send({ symbol: ' brk-b ', side: 'buy', shares: 1 }).expect(201)
+
+    expect(response.body.trade.symbol).to.equal('BRK-B')
+  })
+
+  it('rejects invalid trade inputs before asking for a quote or saving', async () => {
+    const dbApp = dbAppWith({
+      holdingStore: { async applyTrade() { throw new Error('unexpected trade write') } },
+      quote: async () => { throw new Error('unexpected quote request') },
+    })
+    const agent = await registeredAgent(dbApp)
+    const valid = { symbol: 'AAPL', side: 'buy', shares: 1 }
+
+    for (const [field, value] of [
+      ['symbol', '.'], ['side', 'hold'], ['shares', 0], ['shares', 1.5],
+    ]) {
+      const { body } = await agent.post('/api/trades').send({ ...valid, [field]: value }).expect(400)
+      expect(body.error.code).to.equal('VALIDATION_ERROR')
+      expect(body.error.fields).to.have.property(field)
+    }
+  })
+
   it('rejects an oversell with INSUFFICIENT_SHARES', async () => {
     const dbApp = dbAppWith({
       holdingStore: { async applyTrade() { throw new TradeError('INSUFFICIENT_SHARES', 'Not enough shares to sell.') } },

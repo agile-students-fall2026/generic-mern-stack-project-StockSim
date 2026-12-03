@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { body } from 'express-validator'
 import { handleValidationErrors } from '../validation/result.js'
 import { TradeError } from '../stores/mongoHoldingStore.js'
+import { normalizeStockSymbol } from '../services/stockQuote.js'
 
 export function createTradesRouter({ store, quote, getAuthenticatedUserId }) {
   const router = Router()
@@ -15,14 +16,14 @@ export function createTradesRouter({ store, quote, getAuthenticatedUserId }) {
   })
 
   router.post('/',
-    body('symbol').isString().trim().isLength({ min: 1, max: 12 }).matches(/^[A-Za-z.]+$/),
+    body('symbol').custom(value => normalizeStockSymbol(value) !== null),
     body('side').isIn(['buy', 'sell']),
     body('shares').isInt({ min: 1, max: 1000000 }).toInt(),
     handleValidationErrors,
     async (req, res, next) => {
       try {
         const userId = getAuthenticatedUserId(req)
-        const symbol = req.body.symbol.trim().toUpperCase()
+        const symbol = normalizeStockSymbol(req.body.symbol)
         const quoteData = await quote(symbol)
         const result = await store.applyTrade(userId, {
           symbol,
