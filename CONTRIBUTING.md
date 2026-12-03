@@ -156,6 +156,19 @@ review. Use `npm run dev` to check interface changes in the browser, or
 `npm run preview` to inspect the production build after building it.
 
 Run `node --test tests/*.test.js` in `front-end/` for the market/practice tests.
+
+For password-field browser tests, run these commands in `front-end/`:
+
+```bash
+npx playwright install chromium
+npm run test:auth
+```
+
+Install dependencies with `npm ci` first. The suite starts its own Vite server
+on port 4174, checks the real auth forms in Chromium, and mocks `/api` requests.
+It needs no backend, database, SMTP credentials, or outgoing email. Generated
+browser reports and results are ignored by Git.
+
 In `back-end/`, run `npm run lint` and `npm run test:coverage` for Mocha/Chai API,
 session, recovery, and frontend API-client integration tests. Include browser
 verification of signup, login, logout, protected-page refresh, recovery, and
