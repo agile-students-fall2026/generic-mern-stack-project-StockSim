@@ -1,48 +1,114 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import PageIntro from '../../components/layout/PageIntro.jsx'
 import Modal from '../../components/ui/Modal.jsx'
 import { formatSignedPercent } from '../../components/ui/format.js'
-import { leaderboardAllTime, leaderboardThisMonth } from '../../services/mockData.js'
 import { useAuth } from '../../context/AuthContext.js'
 
-const periods = [
-  { id: 'month', label: 'This month', rows: leaderboardThisMonth },
-  { id: 'all', label: 'All time', rows: leaderboardAllTime },
-]
+// gets { onLeaderboard, rankings } from the back end
+function fetchLeaderboard() {
+  return fetch('/api/leaderboard').then((response) => {
+    if (!response.ok) {
+      throw new Error('Could not load the leaderboard.')
+    }
+    return response.json()
+  })
+}
 
 function LeaderboardPage() {
   const { user } = useAuth()
-  // sharing: 'private' | 'sharing' | 'left' - stands in for the back-end setting.
+  // sharing: 'private' | 'sharing' | 'left'
   const [sharing, setSharing] = useState('private')
-  const [period, setPeriod] = useState('month')
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [dialog, setDialog] = useState(null) // 'join' | 'leave' | 'join-error' | 'leave-error' | null
 
-  // Join/leave simulate the network request that the Sprint 2 back end will handle.
-  // If the browser is offline the request cannot succeed, so the error screens appear.
-  function attemptJoin() {
-    if (navigator.onLine) {
-      setSharing('sharing')
-      setDialog(null)
-    } else {
-      setDialog('join-error')
+  useEffect(() => {
+    let cancelled = false
+
+    fetchLeaderboard()
+      .then((data) => {
+        if (cancelled) {
+          return
+        }
+        setRows(data.rankings)
+        setSharing(data.onLeaderboard ? 'sharing' : 'private')
+        setLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) {
+          return
+        }
+        setError('Could not load the leaderboard.')
+        setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
+  }, [])
+
+  function attemptJoin() {
+    fetch('/api/leaderboard/join', { method: 'POST' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Could not join.')
+        }
+        return fetchLeaderboard()
+      })
+      .then((data) => {
+        setRows(data.rankings)
+        setSharing('sharing')
+        setDialog(null)
+      })
+      .catch(() => {
+        setDialog('join-error')
+      })
   }
 
   function attemptLeave() {
-    if (navigator.onLine) {
-      setSharing('left')
-      setDialog(null)
-    } else {
-      setDialog('leave-error')
-    }
+    fetch('/api/leaderboard/leave', { method: 'POST' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Could not leave.')
+        }
+        return fetchLeaderboard()
+      })
+      .then((data) => {
+        setRows(data.rankings)
+        setSharing('left')
+        setDialog(null)
+      })
+      .catch(() => {
+        setDialog('leave-error')
+      })
   }
 
-  const rows = periods.find((p) => p.id === period).rows
+  const intro = <PageIntro eyebrow="Practice account" title="Leaderboard" description="Compare your practice returns with other learners." />
+
+  if (loading) {
+    return (
+      <>
+        {intro}
+        <p className="rounded-2xl bg-hover p-6">Loading leaderboard...</p>
+      </>
+    )
+  }
+
+  if (error) {
+    return (
+      <>
+        {intro}
+        <p className="rounded-2xl border border-border p-6">{error}</p>
+      </>
+    )
+  }
+
   const you = rows.find((row) => row.isYou)
 
   return (
     <>
-      <PageIntro eyebrow="Practice account" title="Leaderboard" description="Compare your practice returns with other learners." />
+      {intro}
 
       <section aria-label="Sharing status" className="rounded-2xl border border-border p-6">
         {sharing === 'sharing' ? (
@@ -86,30 +152,15 @@ function LeaderboardPage() {
         )}
       </section>
 
-      <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-border p-1" role="tablist" aria-label="Leaderboard period">
-        {periods.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={period === p.id}
-            onClick={() => setPeriod(p.id)}
-            className={`min-h-11 cursor-pointer rounded-lg font-[650] ${
-              period === p.id ? 'bg-selected text-selected-ink' : 'text-muted hover:bg-hover hover:text-ink'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <h2 className="mt-6 text-sm font-[650] tracking-[0.08em] text-muted uppercase">All time</h2>
 
       {rows.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-border p-6">
+        <div className="mt-3 rounded-2xl border border-border p-6">
           <p className="font-[650]">No rankings yet</p>
-          <p className="mt-1 text-muted">No participants have a return for this period.</p>
+          <p className="mt-1 text-muted">No one has joined the leaderboard yet.</p>
         </div>
       ) : (
-        <ol className="mt-6 flex flex-col gap-3">
+        <ol className="mt-3 flex flex-col gap-3">
           {rows.map((row) => (
             <li
               key={row.rank}
@@ -118,7 +169,7 @@ function LeaderboardPage() {
               }`}
             >
               <p className="font-[650]">
-                {row.rank} | {row.isYou ? user.name : row.name} {row.isYou && <span className="text-selected-ink">· You</span>}
+                {row.rank} | {row.name} {row.isYou && <span className="text-selected-ink">· You</span>}
               </p>
               <p className="text-sm font-[650]">Return {formatSignedPercent(row.returnPercent)}</p>
             </li>

@@ -14,8 +14,9 @@ import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
 import { createProgressRouter } from './routes/progress.js'
+import { createLeaderboardRouter } from './routes/leaderboard.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, leaderboardStore, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -69,6 +70,17 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
   } else {
     app.use('/api/progress', (_req, res) => res.status(503).json({
       error: { code: 'PROGRESS_NOT_CONFIGURED', message: 'Lesson progress storage is not configured.' },
+    }))
+  }
+  if (leaderboardStore && holdingStore) {
+    app.use('/api/leaderboard', trustedOrigin, requireAuth(userStore, sessions), createLeaderboardRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: leaderboardStore,
+      holdingStore,
+    }))
+  } else {
+    app.use('/api/leaderboard', (_req, res) => res.status(503).json({
+      error: { code: 'LEADERBOARD_NOT_CONFIGURED', message: 'Leaderboard storage is not configured.' },
     }))
   }
   if (holdingStore) {
