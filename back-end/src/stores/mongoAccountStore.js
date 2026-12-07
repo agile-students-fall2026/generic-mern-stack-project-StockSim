@@ -14,6 +14,7 @@ export async function connectAccountStore(uri) {
       authVersion: { type: Number, default: 0 },
       createdAt: { type: String, required: true },
       watchlist: { type: [String], default: [] },
+      completedLessons: { type: [String], default: [] },
     }, { versionKey: false })
     const Account = connection.model('Account', schema, 'accounts')
     await Account.init()
@@ -67,6 +68,16 @@ export function accountAdapters(Account) {
       },
       async remove(userId, symbol) {
         await Account.updateOne({ _id: userId }, { $pull: { watchlist: symbol } })
+      },
+    },
+    progressStore: {
+      async list(userId) {
+        const account = await Account.findById(userId).select('completedLessons').lean()
+        return account?.completedLessons || []
+      },
+      async add(userId, lessonId) {
+        // $addToSet skips the lesson if it is already in the list
+        await Account.updateOne({ _id: userId }, { $addToSet: { completedLessons: lessonId } })
       },
     },
   }

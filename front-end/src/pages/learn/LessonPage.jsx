@@ -3,7 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router'
 
 function LessonPage() {
   const { lessonId } = useParams()
-  const { completedLessons, setCompletedLessons } = useOutletContext()
+  const { completedLessons, markLessonComplete } = useOutletContext()
   const [lesson, setLesson] = useState(null)
   const [loadedId, setLoadedId] = useState('')
   const [error, setError] = useState('')
@@ -70,9 +70,7 @@ function LessonPage() {
   const isComplete = completedLessons.includes(lesson.id)
 
   function markAsComplete() {
-    if (!isComplete) {
-      setCompletedLessons([...completedLessons, lesson.id])
-    }
+    markLessonComplete(lesson.id)
   }
 
   return (

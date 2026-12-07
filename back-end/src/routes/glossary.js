@@ -1,12 +1,21 @@
 import { Router } from 'express'
 import { getGlossaryTerms } from '../models/glossary.js'
 
-export function createGlossaryRouter() {
+export function createGlossaryRouter({ store } = {}) {
   const router = Router()
 
-  router.get('/', (req, res) => {
+  router.get('/', async (req, res, next) => {
     const search = req.query.q || ''
-    res.json(getGlossaryTerms(search))
+
+    if (!store) {
+      return res.json(getGlossaryTerms(search))
+    }
+
+    try {
+      res.json(await store.search(search))
+    } catch (error) {
+      next(error)
+    }
   })
 
   return router

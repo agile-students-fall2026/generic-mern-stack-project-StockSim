@@ -13,8 +13,9 @@ import { createTradesRouter } from './routes/trades.js'
 import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
+import { createProgressRouter } from './routes/progress.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -59,7 +60,17 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
     }))
   }
   app.use('/api/lessons', createLessonsRouter())
-  app.use('/api/glossary', createGlossaryRouter())
+  app.use('/api/glossary', createGlossaryRouter({ store: glossaryStore }))
+  if (progressStore) {
+    app.use('/api/progress', trustedOrigin, requireAuth(userStore, sessions), createProgressRouter({
+      getAuthenticatedUserId: req => req.user.id,
+      store: progressStore,
+    }))
+  } else {
+    app.use('/api/progress', (_req, res) => res.status(503).json({
+      error: { code: 'PROGRESS_NOT_CONFIGURED', message: 'Lesson progress storage is not configured.' },
+    }))
+  }
   if (holdingStore) {
     app.use('/api/portfolio', requireAuth(userStore, sessions), createPortfolioRouter({
       getAuthenticatedUserId: req => req.user.id,
