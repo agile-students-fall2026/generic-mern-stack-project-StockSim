@@ -14,7 +14,7 @@ import { createLessonsRouter } from './routes/lessons.js'
 import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -59,7 +59,7 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
     }))
   }
   app.use('/api/lessons', createLessonsRouter())
-  app.use('/api/glossary', createGlossaryRouter())
+  app.use('/api/glossary', createGlossaryRouter({ store: glossaryStore }))
   if (holdingStore) {
     app.use('/api/portfolio', requireAuth(userStore, sessions), createPortfolioRouter({
       getAuthenticatedUserId: req => req.user.id,

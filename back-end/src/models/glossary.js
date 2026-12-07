@@ -42,13 +42,13 @@ const glossaryTerms = [
   },
 ]
 
-// all terms, or only the ones whose name contains the search text
-function getGlossaryTerms(search) {
+// only the terms whose name contains the search text
+function filterTerms(terms, search) {
   const matches = []
   const query = String(search || '').toLowerCase()
 
-  for (let index = 0; index < glossaryTerms.length; index++) {
-    const item = glossaryTerms[index]
+  for (let index = 0; index < terms.length; index++) {
+    const item = terms[index]
     if (query && item.term.toLowerCase().indexOf(query) === -1) {
       continue
     }
@@ -58,4 +58,9 @@ function getGlossaryTerms(search) {
   return matches
 }
 
-export { getGlossaryTerms }
+// used when the app is not connected to the database
+function getGlossaryTerms(search) {
+  return filterTerms(glossaryTerms, search)
+}
+
+export { glossaryTerms, filterTerms, getGlossaryTerms }
