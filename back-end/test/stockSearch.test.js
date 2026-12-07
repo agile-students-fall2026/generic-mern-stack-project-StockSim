@@ -2,7 +2,10 @@ import { describe, it } from 'mocha'
 import { expect } from 'chai'
 import express from 'express'
 import request from 'supertest'
-import app from '../src/app.js'
+import app, { createApp } from '../src/app.js'
+import { hashPassword } from '../src/services/passwords.js'
+import { createSessionService } from '../src/services/sessions.js'
+import { accountAdapters } from '../src/stores/mongoAccountStore.js'
 import { createStocksRouter } from '../src/routes/stocks.js'
 import { createStockSearch, StockSearchError } from '../src/services/stockSearch.js'
 
@@ -45,6 +48,39 @@ describe('Stock search route', () => {
   }
   it('is mounted in the real app', async () => {
     expect((await request(app).get('/api/stocks/search')).status).to.equal(400)
+  })
+  it('still searches the provider after logging in with the database account adapter', async () => {
+    const credentials = { email: 'search@example.com', password: 'practice-password' }
+    const account = {
+      _id: 'search-user', name: 'Search User', email: credentials.email, authVersion: 0,
+      passwordHash: await hashPassword(credentials.password), createdAt: '2026-12-01T00:00:00Z',
+    }
+    const { userStore, watchlistStore } = accountAdapters({
+      findOne: ({ email }) => ({ lean: async () => email === account.email ? account : null }),
+      findById: id => ({ lean: async () => id === account._id ? account : null }),
+    })
+    const keywords = []
+    const search = provider({ fetchFn: async url => {
+      expect(url.searchParams.get('function')).to.equal('SYMBOL_SEARCH')
+      keywords.push(url.searchParams.get('keywords'))
+      return reply({ bestMatches: [match] })
+    } })
+    const agent = request.agent(createApp({
+      userStore, watchlistStore, search, sessions: createSessionService({ production: false }),
+    }))
+    await agent.post('/api/auth/login').send(credentials).expect(200)
+    const me = await agent.get('/api/auth/me').expect(200)
+    expect(me.body.user.id).to.equal(account._id)
+
+    for (const q of ['Apple', 'AAPL']) {
+      const response = await agent.get('/api/stocks/search').query({ q }).expect(200)
+      expect(response.body).to.deep.equal({
+        query: q,
+        results: [{ symbol: 'AAPL', name: 'Apple Inc.', type: 'Equity', region: 'United States', currency: 'USD' }],
+        count: 1,
+      })
+    }
+    expect(keywords).to.deep.equal(['Apple', 'AAPL'])
   })
   it('returns typed provider errors without details', async () => {
     const response = await request(testApp(async () => { throw new StockSearchError('SEARCH_TIMEOUT', 504) })).get('/api/stocks/search?q=AAPL')
