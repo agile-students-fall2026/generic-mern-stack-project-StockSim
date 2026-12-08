@@ -44,7 +44,7 @@ export function createLeaderboardRouter({ store, holdingStore, getAuthenticatedU
 
   router.post('/join', async (req, res, next) => {
     try {
-      await store.setMember(getAuthenticatedUserId(req), true)
+      await store.setMember(getAuthenticatedUserId(req), true, req.user.name)
       res.json({ onLeaderboard: true })
     } catch (error) {
       next(error)
