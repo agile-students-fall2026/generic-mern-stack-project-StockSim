@@ -3,22 +3,25 @@ import { createApp } from './app.js'
 import { connectAccountStore } from './stores/mongoAccountStore.js'
 import { connectHoldingStore } from './stores/mongoHoldingStore.js'
 import { connectGlossaryStore } from './stores/mongoGlossaryStore.js'
+import { connectProgressStore } from './stores/mongoProgressStore.js'
 
 const mongoUri = process.env.MONGODB_URI
 let accountStores
 let holdingStore
 let glossaryStore
+let progressStore
 if (mongoUri) {
   try {
     accountStores = await connectAccountStore(mongoUri)
     holdingStore = await connectHoldingStore(mongoUri)
     glossaryStore = await connectGlossaryStore(mongoUri)
+    progressStore = await connectProgressStore(mongoUri)
   } catch {
     console.error('Could not connect to the StockSim database. Check MONGODB_URI and Atlas access.')
     process.exit(1)
   }
 }
-const app = createApp({ ...accountStores, holdingStore, glossaryStore })
+const app = createApp({ ...accountStores, holdingStore, glossaryStore, progressStore })
 
 const port = Number(process.env.PORT || 3001)
 
@@ -37,6 +40,7 @@ async function stop() {
     try {
       await accountStores?.close()
       await glossaryStore?.close()
+      await progressStore?.close()
     } catch {
       process.exitCode = 1
     }
