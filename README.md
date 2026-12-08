@@ -476,8 +476,7 @@ proxy does not apply to a production build; the production host must route `/api
 to the backend on the same origin. No live quotes or server watchlist persistence
 are added.
 
-Provider references: https://www.alphavantage.co/documentation/#symbolsearch
-and https://www.alphavantage.co/support/api-key/ .
+Provider references: [Alpha Vantage symbol-search documentation](https://www.alphavantage.co/documentation/#symbolsearch) and [API key help](https://www.alphavantage.co/support/api-key/).
 
 ### Stock quotes (#88)
 
@@ -500,6 +499,17 @@ limits quote requests in flight to three, and pauses new requests for one
 minute after a quota response. Search and quotes share the provider's account
 quota; this is not a shared daily budget or public access control.
 
+
+### Check account persistence (#115)
+
+With a disposable local MongoDB server running, run this from `back-end`:
+
+```bash
+STOCKSIM_TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npx --no-install mocha integration/tradePersistence.test.js
+```
+
+The test uses two signed-in sessions, a temporary database, and a fixed quote.
+For the deployment check, repeat it in two browsers against Atlas using a demo account.
 
 ### Account watchlist (#89)
 
