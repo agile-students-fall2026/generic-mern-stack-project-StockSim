@@ -92,18 +92,6 @@ export const performanceSeries = {
   ],
 }
 
-export const leaderboardAllTime = [
-  { rank: 1, name: 'Casey Brooks', returnPercent: 8.2 },
-  { rank: 2, name: 'Morgan Lee', returnPercent: 6.4 },
-  { rank: 18, name: 'Jordan Avery', returnPercent: 1.5, isYou: true },
-]
-
-export const leaderboardThisMonth = [
-  { rank: 1, name: 'Casey Brooks', returnPercent: 3.2 },
-  { rank: 2, name: 'Morgan Lee', returnPercent: 2.4 },
-  { rank: 12, name: 'Jordan Avery', returnPercent: 0.8, isYou: true },
-]
-
 export const badges = [
   {
     id: 'first-trade',
