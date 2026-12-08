@@ -16,7 +16,7 @@ import { createPortfolioRouter } from './routes/portfolio.js'
 import { createProgressRouter } from './routes/progress.js'
 import { createLeaderboardRouter } from './routes/leaderboard.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, leaderboardStore, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, leaderboardStore, search, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -29,7 +29,7 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
   })
 
   app.use('/api/auth', createAuthRouter(userStore, sessions, recovery))
-  app.use('/api/stocks', createStocksRouter({ quote }))
+  app.use('/api/stocks', createStocksRouter({ search, quote }))
   if (watchlistStore) {
     app.use('/api/watchlist', trustedOrigin, requireAuth(userStore, sessions), createWatchlistRouter({
       getAuthenticatedUserId: req => req.user.id,
