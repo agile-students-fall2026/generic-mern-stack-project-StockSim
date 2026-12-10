@@ -7,7 +7,7 @@ import { createStockSearch, StockSearchError } from '../services/stockSearch.js'
 
 const savedCopy = (name) => createDiskCache(fileURLToPath(new URL(`../../.cache/${name}.json`, import.meta.url)))
 
-export const createSavedQuote = () => createStockQuote({ store: savedCopy('quotes') })
+export const createSavedQuote = () => createStockQuote({ store: savedCopy('alpaca-iex-quotes') })
 
 export function createStocksRouter({ search = createStockSearch(), quote = createSavedQuote(), history = createStockHistory({ store: savedCopy('history') }) } = {}) {
   const router = Router()
