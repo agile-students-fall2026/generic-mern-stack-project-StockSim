@@ -1,3 +1,5 @@
+import { createAlpacaClient } from './alpacaClient.js'
+
 const messages = {
   SEARCH_NOT_CONFIGURED: 'Stock search is not configured.',
   SEARCH_RATE_LIMITED: 'Stock search is temporarily rate limited. Try again later.',
@@ -13,83 +15,41 @@ export class StockSearchError extends Error {
   }
 }
 
-const unavailable = () => new StockSearchError('SEARCH_UNAVAILABLE', 502)
-
-export function createStockSearch({
-  apiKey = process.env.ALPHA_VANTAGE_API_KEY,
-  fetchFn = globalThis.fetch,
-  now = Date.now,
-  timeoutMs = 10000,
-  cacheTtlMs = 300000,
-  cacheLimit = 100,
-} = {}) {
-  const cache = new Map()
-  const pending = new Map()
+export function createStockSearch({ now = Date.now, cacheTtlMs = 300000, timeoutMs = 10000, ...options } = {}) {
+  const request = createAlpacaClient({ ...options, timeoutMs })
+  let catalog
+  let expires = 0
+  let pending
   let limitedUntil = 0
 
-  async function load(query, cacheKey) {
-    const url = new URL('https://www.alphavantage.co/query')
-    url.search = new URLSearchParams({ function: 'SYMBOL_SEARCH', keywords: query, apikey: apiKey })
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), timeoutMs)
+  async function refresh() {
     try {
-      const response = await fetchFn(url, { signal: controller.signal, redirect: 'error' })
-      if (response.status === 429) {
-        limitedUntil = now() + 60000
-        throw new StockSearchError('SEARCH_RATE_LIMITED', 503)
+      const rows = await request('https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity')
+      if (!Array.isArray(rows)) throw new Error('Invalid catalog')
+      const unique = new Map()
+      for (const asset of rows) {
+        if (typeof asset?.symbol !== 'string' || typeof asset.name !== 'string' || !asset.name.trim()) continue
+        if (!asset.tradable || asset.status !== 'active' || asset.class !== 'us_equity') continue
+        unique.set(asset.symbol, { symbol: asset.symbol, name: asset.name, type: 'Equity', region: 'United States', currency: 'USD' })
       }
-      if (!response.ok) throw unavailable()
-      const body = await response.json()
-      if (!body || typeof body !== 'object') throw unavailable()
-      // Alpha Vantage can report quota/errors in a successful HTTP response.
-      if (body.Note || body.Information) {
-        const notice = String(body.Note || body.Information)
-        if (/rate|limit|frequency|requests per/i.test(notice)) {
-          limitedUntil = now() + 60000
-          throw new StockSearchError('SEARCH_RATE_LIMITED', 503)
-        }
-        throw unavailable()
-      }
-      if (body['Error Message'] || !Array.isArray(body.bestMatches)) throw unavailable()
-      const results = []
-      const seen = new Set()
-      const optional = value => typeof value === 'string' && value.trim() ? value.trim() : null
-      for (const match of body.bestMatches) {
-        if (!match || typeof match !== 'object') continue
-        const symbol = optional(match['1. symbol'])
-        const name = optional(match['2. name'])
-        if (!symbol || !name || seen.has(symbol)) continue
-        seen.add(symbol)
-        results.push({ symbol, name, type: optional(match['3. type']), region: optional(match['4. region']), currency: optional(match['8. currency']) })
-      }
-      if (body.bestMatches.length && !results.length) throw unavailable()
-      cache.set(cacheKey, { results, expires: now() + cacheTtlMs })
-      if (cache.size > cacheLimit) cache.delete(cache.keys().next().value)
-      return results
+      catalog = [...unique.values()]
+      expires = now() + cacheTtlMs
     } catch (error) {
-      if (error instanceof StockSearchError) throw error
-      if (controller.signal.aborted) throw new StockSearchError('SEARCH_TIMEOUT', 504)
-      // Never forward upstream errors: their text may contain the API key/URL.
-      throw unavailable()
-    } finally {
-      clearTimeout(timeout)
+      const status = { RATE_LIMITED: 503, TIMEOUT: 504, NOT_CONFIGURED: 503 }[error.code]
+      if (error.code === 'RATE_LIMITED') limitedUntil = now() + 60000
+      throw new StockSearchError(status ? `SEARCH_${error.code}` : 'SEARCH_UNAVAILABLE', status || 502)
     }
   }
 
   return async query => {
-    if (typeof apiKey !== 'string' || !apiKey.trim()) throw new StockSearchError('SEARCH_NOT_CONFIGURED', 503)
-    const cacheKey = query.toLowerCase()
-    const cached = cache.get(cacheKey)
-    if (cached && cached.expires > now()) return cached.results
-    if (cached) cache.delete(cacheKey)
     if (limitedUntil > now()) throw new StockSearchError('SEARCH_RATE_LIMITED', 503)
-    if (pending.has(cacheKey)) return pending.get(cacheKey)
-    const promise = load(query, cacheKey)
-    pending.set(cacheKey, promise)
-    try {
-      return await promise
-    } finally {
-      pending.delete(cacheKey)
+    if (!catalog || expires <= now()) {
+      pending ??= refresh().finally(() => { pending = null })
+      await pending
     }
+    const term = query.trim().toLowerCase()
+    const matches = catalog.filter(asset => asset.symbol.toLowerCase().includes(term) || asset.name.toLowerCase().includes(term))
+    const rank = asset => asset.symbol.toLowerCase() === term ? 0 : asset.symbol.toLowerCase().startsWith(term) ? 1 : 2
+    return matches.sort((a, b) => rank(a) - rank(b) || a.symbol.localeCompare(b.symbol)).slice(0, 50)
   }
 }

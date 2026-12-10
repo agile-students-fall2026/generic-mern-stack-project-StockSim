@@ -9,9 +9,9 @@ import { accountAdapters } from '../src/stores/mongoAccountStore.js'
 import { createStocksRouter } from '../src/routes/stocks.js'
 import { createStockSearch, StockSearchError } from '../src/services/stockSearch.js'
 
-const match = { '1. symbol': 'AAPL', '2. name': 'Apple Inc.', '3. type': 'Equity', '4. region': 'United States', '8. currency': 'USD' }
+const match = { symbol: 'AAPL', name: 'Apple Inc.', tradable: true, status: 'active', class: 'us_equity' }
 const reply = (body, status = 200) => ({ ok: status === 200, status, json: async () => body })
-const provider = options => createStockSearch({ apiKey: 'test-only-key', ...options })
+const provider = options => createStockSearch({ apiKey: 'test-only-key', apiSecret: 'unit-secret', ...options })
 const testApp = search => {
   const instance = express()
   instance.use('/api/stocks', createStocksRouter({ search }))
@@ -59,11 +59,11 @@ describe('Stock search route', () => {
       findOne: ({ email }) => ({ lean: async () => email === account.email ? account : null }),
       findById: id => ({ lean: async () => id === account._id ? account : null }),
     })
-    const keywords = []
+    let calls = 0
     const search = provider({ fetchFn: async url => {
-      expect(url.searchParams.get('function')).to.equal('SYMBOL_SEARCH')
-      keywords.push(url.searchParams.get('keywords'))
-      return reply({ bestMatches: [match] })
+      calls++
+      expect(url.pathname).to.equal('/v2/assets')
+      return reply([match])
     } })
     const agent = request.agent(createApp({
       userStore, watchlistStore, search, sessions: createSessionService({ production: false }),
@@ -80,7 +80,7 @@ describe('Stock search route', () => {
         count: 1,
       })
     }
-    expect(keywords).to.deep.equal(['Apple', 'AAPL'])
+    expect(calls).to.equal(1)
   })
   it('returns typed provider errors without details', async () => {
     const response = await request(testApp(async () => { throw new StockSearchError('SEARCH_TIMEOUT', 504) })).get('/api/stocks/search?q=AAPL')
@@ -89,24 +89,13 @@ describe('Stock search route', () => {
   })
 })
 
-describe('Alpha Vantage search adapter (mocked transport only)', () => {
-  it('encodes a fixed upstream URL and normalizes, deduplicates and skips invalid items', async () => {
-    const search = provider({ fetchFn: async (url, options) => {
-      expect(url.origin).to.equal('https://www.alphavantage.co')
-      expect(url.searchParams.get('function')).to.equal('SYMBOL_SEARCH')
-      expect(url.searchParams.get('keywords')).to.equal('Apple & Co')
-      expect(url.searchParams.get('apikey')).to.equal('test-only-key')
-      expect(options.redirect).to.equal('error')
-      expect(options.signal).to.be.instanceOf(AbortSignal)
-      return reply({ bestMatches: [match, match, null, {}, { '1. symbol': 'TEST', '2. name': 'Test' }] })
-    } })
-    expect(await search('Apple & Co')).to.deep.equal([
-      { symbol: 'AAPL', name: 'Apple Inc.', type: 'Equity', region: 'United States', currency: 'USD' },
-      { symbol: 'TEST', name: 'Test', type: null, region: null, currency: null },
-    ])
-  })
-  it('returns no matches as an empty array', async () => {
-    expect(await provider({ fetchFn: async () => reply({ bestMatches: [] }) })('none')).to.deep.equal([])
+describe('Alpaca asset search', () => {
+  it('ranks exact tickers first and filters inactive, untradable and duplicate assets', async () => {
+    const rows = [match, match, { ...match, symbol: 'AAA', name: 'AAPL Fund' },
+      { ...match, symbol: 'AAPLX', tradable: false }, { ...match, status: 'inactive', symbol: 'AAPLY' }]
+    const search = provider({ fetchFn: async () => reply(rows) })
+    expect((await search('aapl')).map(row => row.symbol)).to.deep.equal(['AAPL', 'AAA'])
+    expect(await search('unknown')).to.deep.equal([])
   })
   it('fails before network access if the server key is missing', async () => {
     let calls = 0
@@ -114,25 +103,25 @@ describe('Alpha Vantage search adapter (mocked transport only)', () => {
     await fails(() => search('a'), 'SEARCH_NOT_CONFIGURED', 503)
     expect(calls).to.equal(0)
   })
-  it('caches case-insensitive queries, expires entries and bounds cache size', async () => {
+  it('shares the catalog across terms and refreshes after expiry', async () => {
     let time = 0
     let calls = 0
-    const search = provider({ now: () => time, cacheLimit: 1, cacheTtlMs: 100, fetchFn: async () => { calls++; return reply({ bestMatches: [match] }) } })
+    const search = provider({ now: () => time, cacheTtlMs: 100, fetchFn: async () => { calls++; return reply([match]) } })
     await search('Apple'); await search('APPLE')
     expect(calls).to.equal(1)
     time = 101
     await search('Apple')
     expect(calls).to.equal(2)
     await search('Microsoft'); await search('Apple')
-    expect(calls).to.equal(4)
+    expect(calls).to.equal(2)
   })
   it('coalesces concurrent identical queries', async () => {
     let calls = 0
-    const search = provider({ fetchFn: async () => { calls++; return reply({ bestMatches: [match] }) } })
+    const search = provider({ fetchFn: async () => { calls++; return reply([match]) } })
     await Promise.all([search('Apple'), search('APPLE')])
     expect(calls).to.equal(1)
   })
-  for (const response of [reply({}, 429), reply({ Note: 'API call frequency exceeded' }), reply({ Information: 'API rate limit is 25 requests per day' })]) {
+  for (const response of [reply({}, 429)]) {
     it('handles quota errors and avoids immediate upstream retries', async () => {
       let calls = 0
       let time = 0
@@ -145,7 +134,7 @@ describe('Alpha Vantage search adapter (mocked transport only)', () => {
       expect(calls).to.equal(2)
     })
   }
-  for (const response of [reply({}, 500), reply(null), reply({}), reply({ bestMatches: [null, {}] }), reply({ bestMatches: 'wrong' }), reply({ 'Error Message': 'secret test-only-key' }), reply({ Information: 'Invalid API key test-only-key' })]) {
+  for (const response of [reply({}, 500), reply(null), reply({})]) {
     it('sanitizes upstream failures and malformed data', async () => {
       await fails(() => provider({ fetchFn: async () => response })('a'), 'SEARCH_UNAVAILABLE', 502)
     })
@@ -156,7 +145,7 @@ describe('Alpha Vantage search adapter (mocked transport only)', () => {
       calls++
       if (calls === 1) throw new Error('URL includes test-only-key')
       if (calls === 2) return { ok: true, json: async () => { throw new Error('test-only-key') } }
-      return reply({ bestMatches: [] })
+      return reply([])
     } })
     await fails(() => search('a'), 'SEARCH_UNAVAILABLE', 502)
     await fails(() => search('a'), 'SEARCH_UNAVAILABLE', 502)
