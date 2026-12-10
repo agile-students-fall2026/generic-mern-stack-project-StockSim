@@ -42,10 +42,19 @@ function MarketPage() {
     {loading && <p className="rounded-2xl bg-hover p-6">Loading prices...</p>}
     {!loading && failed && <p className="rounded-2xl border border-border p-6">Prices are unavailable right now. Use the search above to look up a company.</p>}
     {!loading && !failed && <section aria-label="Popular investments"><ul className="divide-y divide-border">
-      {stocks.map((stock) => <li key={stock.symbol}><Link to={`/market/quotes/${stock.symbol}`} className="flex items-center justify-between gap-3 rounded-xl px-3 py-5 no-underline hover:bg-hover">
-        <span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-selected text-xs font-bold">{stock.symbol.slice(0, 2)}</span><span><span className="block font-semibold">{stock.symbol}</span><span className="text-sm text-muted">{stock.name}</span></span></span>
-        <span className="shrink-0 text-right tabular-nums"><span className="block font-semibold">{money(stock.quote.price)}</span><span className={`text-sm ${stock.quote.changePercent >= 0 ? 'text-green-800' : 'text-red-700'}`}>{stock.quote.changePercent >= 0 ? '+' : ''}{stock.quote.changePercent.toFixed(2)}%</span></span>
-      </Link></li>)}
+      {stocks.map((stock) => {
+        const { price, changePercent } = stock.quote
+        const hasChange = Number.isFinite(changePercent)
+        return <li key={stock.symbol}><Link to={`/market/quotes/${stock.symbol}`} className="flex items-center justify-between gap-3 rounded-xl px-3 py-5 no-underline hover:bg-hover">
+          <span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-selected text-xs font-bold">{stock.symbol.slice(0, 2)}</span><span><span className="block font-semibold">{stock.symbol}</span><span className="text-sm text-muted">{stock.name}</span></span></span>
+          <span className="shrink-0 text-right tabular-nums">
+            <span className="block font-semibold">{money(price)}</span>
+            {hasChange
+              ? <span className={`text-sm ${changePercent >= 0 ? 'text-green-800' : 'text-red-700'}`}>{changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%</span>
+              : <span className="text-sm text-muted">Change unavailable</span>}
+          </span>
+        </Link></li>
+      })}
     </ul></section>}
   </>
 }
