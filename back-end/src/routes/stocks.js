@@ -1,3 +1,4 @@
+import { createDailyBars } from '../services/alpacaBars.js'
 import { Router } from 'express'
 import { fileURLToPath } from 'node:url'
 import { createDiskCache } from '../services/diskCache.js'
@@ -7,9 +8,11 @@ import { createStockSearch, StockSearchError } from '../services/stockSearch.js'
 
 const savedCopy = (name) => createDiskCache(fileURLToPath(new URL(`../../.cache/${name}.json`, import.meta.url)))
 
-export const createSavedQuote = () => createStockQuote({ store: savedCopy('alpaca-iex-quotes') })
+const dailyBars = createDailyBars()
 
-export function createStocksRouter({ search = createStockSearch(), quote = createSavedQuote(), history = createStockHistory({ store: savedCopy('alpaca-iex-history') }) } = {}) {
+export const createSavedQuote = () => createStockQuote({ dailyBars, store: savedCopy('alpaca-iex-quotes') })
+
+export function createStocksRouter({ search = createStockSearch(), quote = createSavedQuote(), history = createStockHistory({ dailyBars, store: savedCopy('alpaca-iex-history') }) } = {}) {
   const router = Router()
   router.get('/search', async (req, res, next) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
