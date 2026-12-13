@@ -1,3 +1,5 @@
+import { createDailyBars } from './alpacaBars.js'
+
 const errors = {
   QUOTE_NOT_FOUND: [404, 'No quote is available for this symbol.'],
   QUOTE_NOT_CONFIGURED: [503, 'Stock quotes are not configured.'],
@@ -21,67 +23,39 @@ export function normalizeStockSymbol(value) {
   return /^[A-Z0-9][A-Z0-9.^-]{0,23}$/.test(symbol) ? symbol : null
 }
 
-function decimal(value, percent = false) {
-  if (typeof value !== 'string' || !(percent ? /^[+-]?\d+(\.\d+)?%$/ : /^[+-]?\d+(\.\d+)?$/).test(value)) return null
-  const number = Number(percent ? value.slice(0, -1) : value)
-  return Number.isFinite(number) ? number : null
-}
-
-function tradingDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const day = new Date(value)
-  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value ? value : null
-}
-
 export function createStockQuote({
-  apiKey = process.env.ALPHA_VANTAGE_API_KEY,
+  apiKey = process.env.ALPACA_API_KEY,
+  apiSecret = process.env.ALPACA_API_SECRET,
   fetchFn = globalThis.fetch,
   now = Date.now,
   timeoutMs = 15000,
   store = null,
+  dailyBars = createDailyBars({ apiKey, apiSecret, fetchFn, timeoutMs, now }),
 } = {}) {
   const cache = new Map()
   const pending = new Map()
   let limitedUntil = 0
 
   async function load(symbol) {
-    const url = new URL('https://www.alphavantage.co/query')
-    url.search = new URLSearchParams({ function: 'GLOBAL_QUOTE', symbol, apikey: apiKey.trim() })
-    const signal = AbortSignal.timeout(timeoutMs)
     try {
-      const response = await fetchFn(url, { signal, redirect: 'error' })
-      const body = response.ok ? await response.json() : null
-      const notice = body?.Note || body?.Information
-      if (response.status === 429 || (typeof notice === 'string' && /rate limit|frequency|requests per/i.test(notice))) {
-        limitedUntil = now() + 60000
-        throw new StockQuoteError('QUOTE_RATE_LIMITED')
-      }
-      const raw = body?.['Global Quote']
-      if (!response.ok || notice || body?.['Error Message'] || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
-        throw new StockQuoteError('QUOTE_UNAVAILABLE')
-      }
-      if (!Object.keys(raw).length) throw new StockQuoteError('QUOTE_NOT_FOUND')
-      const price = decimal(raw['05. price'])
-      const change = decimal(raw['09. change'])
-      if (normalizeStockSymbol(raw['01. symbol']) !== symbol || !(price > 0) || change === null) {
-        throw new StockQuoteError('QUOTE_UNAVAILABLE')
-      }
-      const fetchedAt = now()
+      const points = await dailyBars(symbol)
+      const latest = points.at(-1)
+      const previous = points.at(-2)
+      const delta = previous ? latest.price - previous.price : null
       return {
-        symbol, price, change, changePercent: decimal(raw['10. change percent'], true),
-        tradingDate: tradingDate(raw['07. latest trading day']),
-        quoteTimestamp: null,
-        fetchedAt: new Date(fetchedAt).toISOString(),
-        dataTiming: 'end_of_day',
+        symbol, price: latest.price, change: previous ? Number(delta.toFixed(8)) : null,
+        changePercent: previous ? Number((100 * delta / previous.price).toFixed(4)) : null,
+        tradingDate: latest.date, quoteTimestamp: null, fetchedAt: new Date(now()).toISOString(), dataTiming: 'end_of_day',
       }
     } catch (error) {
-      if (error instanceof StockQuoteError) throw error
-      throw new StockQuoteError(signal.aborted ? 'QUOTE_TIMEOUT' : 'QUOTE_UNAVAILABLE')
+      if (error.code === 'RATE_LIMITED') limitedUntil = now() + 60000
+      const code = `QUOTE_${error.code}`
+      throw new StockQuoteError(Object.hasOwn(errors, code) ? code : 'QUOTE_UNAVAILABLE')
     }
   }
 
   return async symbol => {
-    if (typeof apiKey !== 'string' || !apiKey.trim()) throw new StockQuoteError('QUOTE_NOT_CONFIGURED')
+    if (!apiKey?.trim() || !apiSecret?.trim()) throw new StockQuoteError('QUOTE_NOT_CONFIGURED')
     let cached = cache.get(symbol)
     if (!cached) {
       const saved = store?.get(symbol)
