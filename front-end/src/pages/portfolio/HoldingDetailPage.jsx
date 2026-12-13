@@ -26,6 +26,9 @@ function HoldingDetailPage() {
   const value = holding.shares * holding.latestPrice
   const gain = holding.averagePrice === null ? null : (holding.latestPrice - holding.averagePrice) * holding.shares
   const gainPercent = holding.averagePrice ? ((holding.latestPrice - holding.averagePrice) / holding.averagePrice) * 100 : null
+  const gainColor = gain === null || gainPercent === null || gain === 0
+  ? 'text-muted'
+  : gain > 0 ? 'text-green-800' : 'text-red-700'
 
   return (
     <>
@@ -51,7 +54,7 @@ function HoldingDetailPage() {
         </div>
         <div className="flex items-baseline justify-between rounded-xl border border-border p-4">
           <dt className="text-muted">Gain / loss</dt>
-          <dd className="font-[650]">
+          <dd className={`font-[650] ${gainColor}`}>
             {gain === null || gainPercent === null ? 'Unavailable' : `${formatSignedMoney(gain)} (${formatSignedPercent(gainPercent)})`}
           </dd>
         </div>
