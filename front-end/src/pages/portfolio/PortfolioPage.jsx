@@ -17,7 +17,7 @@ function PortfolioPage() {
 
       <MarketState {...state} />
       {!state.loading && !state.error && <>
-        <section aria-label="Portfolio summary" className="rounded-2xl border border-border p-6">
+        <section aria-label="Portfolio summary" className="rounded-2xl border border-border bg-selected p-6">
           <p className="text-sm font-[650] tracking-[0.08em] text-muted uppercase">Total portfolio value</p>
           <p className="mt-2 text-4xl font-semibold tracking-[-0.04em]">{formatMoney(portfolio.totalValue)}</p>
           <p className="mt-2 text-muted">
@@ -28,7 +28,7 @@ function PortfolioPage() {
           </p>
           <Link
             to="/portfolio/performance"
-            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[2rem] border border-border px-6 py-3.5 font-[650] text-ink no-underline hover:bg-hover"
+            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[2rem] bg-accent px-6 py-3.5 font-[650] text-ink no-underline hover:bg-accent-hover"
           >
             View performance
           </Link>
