@@ -26,6 +26,9 @@ function HoldingDetailPage() {
   const value = holding.shares * holding.latestPrice
   const gain = holding.averagePrice === null ? null : (holding.latestPrice - holding.averagePrice) * holding.shares
   const gainPercent = holding.averagePrice ? ((holding.latestPrice - holding.averagePrice) / holding.averagePrice) * 100 : null
+  const detailsPath = state.stocks.some((item) => item.symbol === holding.symbol)
+  ? `/market/${holding.symbol}`
+  : `/market/quotes/${holding.symbol}`
 
   return (
     <>
@@ -71,7 +74,7 @@ function HoldingDetailPage() {
           Sell
         </Link>
         <Link
-          to={`/market/${holding.symbol}`}
+          to={detailsPath}
           className="inline-flex min-h-12 items-center justify-center rounded-[2rem] border border-border px-6 py-3.5 font-[650] text-ink no-underline hover:bg-hover"
         >
           Stock details
