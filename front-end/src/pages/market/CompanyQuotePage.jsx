@@ -32,7 +32,7 @@ function CompanyQuote({ symbol }) {
           setState({ status: 'error', message: Object.hasOwn(messages, data?.error?.code) ? messages[data.error.code] : unavailable })
           return
         }
-        if (data?.symbol !== symbol || data.dataTiming !== 'end_of_day' || !Number.isFinite(data.price) || !Number.isFinite(data.change)) {
+        if (data?.symbol !== symbol || data.dataTiming !== 'end_of_day' || !Number.isFinite(data.price) || data.price <= 0) {
           setState({ status: 'error', message: unavailable })
           return
         }
@@ -62,7 +62,7 @@ function CompanyQuote({ symbol }) {
     {state.status === 'ready' && history.points && <div className="mt-6"><PriceChart real stock={{ name: symbol, history: history.points }} /></div>}
     {state.status === 'ready' && <dl className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-2">
       <div><dt>Price</dt><dd className="font-semibold">{number.format(state.data.price)}</dd></div>
-      <div><dt>Daily change</dt><dd className="font-semibold">{signed.format(state.data.change)}</dd></div>
+      <div><dt>Daily change</dt><dd className="font-semibold">{Number.isFinite(state.data.change) ? signed.format(state.data.change) : 'Not provided'}</dd></div>
       <div><dt>Daily change (%)</dt><dd className="font-semibold">{Number.isFinite(state.data.changePercent) ? `${signed.format(state.data.changePercent)}%` : 'Not provided'}</dd></div>
       <div><dt>Trading date</dt><dd className="font-semibold">{state.data.tradingDate || 'Not provided'}</dd></div>
     </dl>}

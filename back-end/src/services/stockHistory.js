@@ -1,3 +1,5 @@
+import { createDailyBars } from './alpacaBars.js'
+
 const errors = {
   HISTORY_NOT_FOUND: [404, 'No price history is available for this symbol.'],
   HISTORY_NOT_CONFIGURED: [503, 'Price history is not configured.'],
@@ -16,50 +18,33 @@ export class StockHistoryError extends Error {
   }
 }
 
-function closingPoints(series) {
-  if (!series || typeof series !== 'object' || Array.isArray(series)) return null
-  return Object.entries(series)
-    .map(([date, day]) => ({ date, price: Number(day?.['4. close']) }))
-    .filter(({ date, price }) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(price) && price > 0)
-    .sort((a, b) => a.date.localeCompare(b.date))
-}
-
 export function createStockHistory({
-  apiKey = process.env.ALPHA_VANTAGE_API_KEY,
+  apiKey = process.env.ALPACA_API_KEY,
+  apiSecret = process.env.ALPACA_API_SECRET,
   fetchFn = globalThis.fetch,
   now = Date.now,
   timeoutMs = 15000,
   cacheTtlMs = 6 * 60 * 60 * 1000,
   store = null,
+  dailyBars = createDailyBars({ apiKey, apiSecret, fetchFn, timeoutMs, now }),
 } = {}) {
   const cache = new Map()
   const pending = new Map()
   let limitedUntil = 0
 
   async function load(symbol) {
-    const url = new URL('https://www.alphavantage.co/query')
-    url.search = new URLSearchParams({ function: 'TIME_SERIES_DAILY', symbol, apikey: apiKey.trim() })
-    const signal = AbortSignal.timeout(timeoutMs)
     try {
-      const response = await fetchFn(url, { signal, redirect: 'error' })
-      const body = response.ok ? await response.json() : null
-      const notice = body?.Note || body?.Information
-      if (response.status === 429 || (typeof notice === 'string' && /rate limit|frequency|requests per/i.test(notice))) {
-        limitedUntil = now() + 60000
-        throw new StockHistoryError('HISTORY_RATE_LIMITED')
-      }
-      if (body?.['Error Message']) throw new StockHistoryError('HISTORY_NOT_FOUND')
-      const points = response.ok && !notice ? closingPoints(body?.['Time Series (Daily)']) : null
-      if (!points?.length) throw new StockHistoryError('HISTORY_UNAVAILABLE')
+      const points = await dailyBars(symbol)
       return { symbol, dataTiming: 'end_of_day', points, fetchedAt: new Date(now()).toISOString() }
     } catch (error) {
-      if (error instanceof StockHistoryError) throw error
-      throw new StockHistoryError(signal.aborted ? 'HISTORY_TIMEOUT' : 'HISTORY_UNAVAILABLE')
+      if (error.code === 'RATE_LIMITED') limitedUntil = now() + 60000
+      const code = `HISTORY_${error.code}`
+      throw new StockHistoryError(Object.hasOwn(errors, code) ? code : 'HISTORY_UNAVAILABLE')
     }
   }
 
   return async symbol => {
-    if (typeof apiKey !== 'string' || !apiKey.trim()) throw new StockHistoryError('HISTORY_NOT_CONFIGURED')
+    if (!apiKey?.trim() || !apiSecret?.trim()) throw new StockHistoryError('HISTORY_NOT_CONFIGURED')
     let cached = cache.get(symbol)
     if (!cached) {
       const saved = store?.get(symbol)

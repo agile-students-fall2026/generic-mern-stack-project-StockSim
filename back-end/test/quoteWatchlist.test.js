@@ -10,20 +10,19 @@ import { createMemoryUserStore } from '../src/stores/memoryUserStore.js'
 import { createStockQuote } from '../src/services/stockQuote.js'
 
 const providerReply = (data, status = 200) => ({ status, ok: status === 200, json: async () => data })
-const quoteBody = { 'Global Quote': {
-  '01. symbol': 'AAPL', '05. price': '147.2500', '07. latest trading day': '2026-11-19',
-  '09. change': '-0.55', '10. change percent': '-0.3721%',
-} }
+const quoteBody = { bars: { AAPL: [
+  { t: '2026-11-19T05:00:00Z', c: 147.25 }, { t: '2026-11-18T05:00:00Z', c: 147.8 },
+] } }
 
 describe('Stock quote API', () => {
   it('normalizes tickers, coalesces requests and caches end-of-day quotes with honest timing', async () => {
     let count = 0
     const now = () => Date.parse('2026-11-20T03:00:00Z')
-    const quote = createStockQuote({ apiKey: 'fake-key', now, fetchFn: async (url, options) => {
+    const quote = createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret', now, fetchFn: async (url, options) => {
       count++
-      assert.equal(url.origin, 'https://www.alphavantage.co')
-      assert.equal(url.searchParams.get('function'), 'GLOBAL_QUOTE')
-      assert.equal(url.searchParams.get('symbol'), 'AAPL')
+      assert.equal(url.origin, 'https://data.alpaca.markets')
+      assert.equal(url.searchParams.get('timeframe'), '1Day')
+      assert.equal(url.searchParams.get('symbols'), 'AAPL')
       assert.equal(url.searchParams.has('entitlement'), false)
       assert.equal(options.redirect, 'error')
       return providerReply(quoteBody)
@@ -41,11 +40,14 @@ describe('Stock quote API', () => {
     assert.equal(count, 1)
   })
 
-  it('leaves missing or invalid provider dates null and is mounted in the app', async () => {
-    const quote = createStockQuote({ apiKey: 'fake-key', fetchFn: async () => providerReply({
-      'Global Quote': { ...quoteBody['Global Quote'], '07. latest trading day': '2026-02-30' },
-    }) })
-    assert.equal((await quote('AAPL')).tradingDate, null)
+  it('retains the available close when the previous close is missing', async () => {
+    const quote = createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret',
+      now: () => Date.parse('2026-11-20T03:00:00Z'),
+      fetchFn: async () => providerReply({ bars: { AAPL: [quoteBody.bars.AAPL[0]] } }) })
+    const result = await quote('AAPL')
+    assert.equal(result.price, 147.25)
+    assert.equal(result.change, null)
+    assert.equal(result.changePercent, null)
     await request(app).get('/api/stocks/a%20b/quote').expect(400)
     await request(app).get('/api/watchlist').expect(503)
   })
@@ -53,19 +55,19 @@ describe('Stock quote API', () => {
   it('handles missing configuration, no data, sanitized failures and quota cooldown', async () => {
     await assert.rejects(createStockQuote({ apiKey: '' })('AAPL'), { code: 'QUOTE_NOT_CONFIGURED' })
     let missingCalls = 0
-    const missing = createStockQuote({ apiKey: 'fake-key', fetchFn: async () => {
+    const missing = createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => {
       missingCalls++
-      return providerReply({ 'Global Quote': {} })
+      return providerReply({ bars: {} })
     } })
     await assert.rejects(missing('AAPL'), { code: 'QUOTE_NOT_FOUND' })
     await assert.rejects(missing('AAPL'), { code: 'QUOTE_NOT_FOUND' })
     assert.equal(missingCalls, 1)
-    await assert.rejects(createStockQuote({ apiKey: 'fake-key', fetchFn: async () => { throw Error('fake-key') } })('AAPL'),
+    await assert.rejects(createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => { throw Error('fake-key') } })('AAPL'),
       { code: 'QUOTE_UNAVAILABLE', message: 'Stock quote is temporarily unavailable.' })
     let count = 0
-    const limited = createStockQuote({ apiKey: 'fake-key', fetchFn: async () => {
+    const limited = createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => {
       count++
-      return providerReply({ Information: '25 requests per day' })
+      return providerReply({}, 429)
     } })
     await assert.rejects(limited('AAPL'), { code: 'QUOTE_RATE_LIMITED' })
     await assert.rejects(limited('MSFT'), { code: 'QUOTE_RATE_LIMITED' })
@@ -73,7 +75,7 @@ describe('Stock quote API', () => {
   })
 
   it('reports transport timeout', async () => {
-    const quote = createStockQuote({ apiKey: 'fake-key', timeoutMs: 5, fetchFn: async (_url, { signal }) =>
+    const quote = createStockQuote({ apiKey: 'fake-key', apiSecret: 'fake-secret', timeoutMs: 5, fetchFn: async (_url, { signal }) =>
       new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))) })
     await assert.rejects(quote('AAPL'), { code: 'QUOTE_TIMEOUT' })
   })

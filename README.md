@@ -437,68 +437,15 @@ change application data. A missing URI or failed connection makes the command
 fail without printing database credentials. It is separate from `npm test`, so
 normal backend tests do not require an Atlas account or external network access.
 
-### Stock search API (#87)
+### Stock market data
 
-`GET /api/stocks/search?q=Apple` searches company names or ticker symbols using
-Alpha Vantage's `SYMBOL_SEARCH` endpoint. Set `ALPHA_VANTAGE_API_KEY` in the
-backend-only `.env` (see `.env.example`), then restart the backend. Never put
-this key in frontend code, a `VITE_` variable, logs, or version control.
-No key is included; without one, valid searches return `503 SEARCH_NOT_CONFIGURED`.
+Set `ALPACA_API_KEY` and `ALPACA_API_SECRET` in `back-end/.env` to the credentials for your Alpaca paper account and restart the backend. StockSim uses the paper asset catalog and the IEX market data feed. Keep both values on the server. Vite forwards the frontend’s `/api` requests to the backend.
 
-Success returns `{ query, results, count }`. Each result has `symbol`, `name`,
-`type`, `region`, and `currency`; unavailable optional fields are `null`.
-No matches returns `200` with an empty array. Queries are trimmed first, so
-leading/trailing whitespace (including tabs and newlines) is removed. A missing,
-blank, repeated, over-100-character trimmed query, or a query still containing
-control characters after trimming returns `400 INVALID_QUERY`.
-Upstream quota errors return `503 SEARCH_RATE_LIMITED`, timeouts return
-`504 SEARCH_TIMEOUT`, and invalid/upstream failures return `502 SEARCH_UNAVAILABLE`.
-Errors use the existing `{ error: { code, message } }` envelope, not upstream details.
+- `GET /api/stocks/search?q=Apple` matches a ticker or company name against active, tradable US equities. The server caches the catalog for five minutes and returns up to 50 matches, with exact tickers first. Each response includes the query, results and count. See [Alpaca assets](https://docs.alpaca.markets/us/docs/working-with-assets).
+- `GET /api/stocks/AAPL/quote` returns the latest eligible IEX closing price, trading date and change from the previous close. The percentage is in percentage points. A single available close still supplies a price, with both changes set to null.
+- `GET /api/stocks/AAPL/history` returns up to 100 daily closes in chronological order from the past year. Quotes and charts use the same raw daily bars. StockSim includes the current New York trading date from 8 p.m. Eastern to avoid showing a partial daily bar. See [Alpaca historical bars](https://docs.alpaca.markets/us/reference/stockbars).
 
-The free provider allowance is currently 25 requests/day. Trigger searches on
-explicit submission rather than every keystroke. Each server process caches
-up to 100 queries for five minutes and combines identical in-flight requests.
-A quota response pauses new upstream requests for one minute; a daily quota
-may remain exhausted much longer. Caches/cooldowns reset on server restart and
-are not shared across instances. This is not a production quota enforcement system.
-The endpoint is currently public: distinct queries can consume the shared API
-allowance. Add access controls and a shared request budget before public deployment.
-
-Run `npm run lint`, `npm test`, and `npm run test:coverage` inside `back-end/`.
-Search tests inject simulated provider responses and never need a real key or
-external network. Live provider integration still needs validation with a valid
-key. The Market page uses this endpoint only on explicit submission, with loading,
-empty, and error states. The fictional practice list and trading remain separate;
-company-search results do not link to fictional stock details. Run both backend
-and frontend for local search: Vite forwards `/api` to `http://127.0.0.1:3001`.
-If the backend uses a different port, update that proxy target. This development
-proxy does not apply to a production build; the production host must route `/api`
-to the backend on the same origin. No live quotes or server watchlist persistence
-are added.
-
-Provider references: [Alpha Vantage symbol-search documentation](https://www.alphavantage.co/documentation/#symbolsearch) and [API key help](https://www.alphavantage.co/support/api-key/).
-
-### Stock quotes (#88)
-
-`GET /api/stocks/AAPL/quote` looks up a normalized ticker via Alpha Vantage
-`GLOBAL_QUOTE`, using the same server-only `ALPHA_VANTAGE_API_KEY` as search.
-It returns `symbol`, `price`, `change`, `changePercent`, `tradingDate`,
-`quoteTimestamp`, `fetchedAt`, and `dataTiming`. `changePercent` is in percentage
-points (e.g. 1.2 means 1.2%). Alpha Vantage's default quote is updated at
-end of day and gives a trading date, not an exact timestamp. Exact quote time
-is therefore `null`; `fetchedAt` is when our server fetched the data, not a
-market timestamp. Do not present this data as live. See the
-[provider documentation](https://www.alphavantage.co/documentation/#latestprice).
-
-Malformed symbols return 400; provider-confirmed missing quotes return 404.
-Missing configuration, quota responses, or too many concurrent upstream requests return 503;
-upstream timeout returns 504 and other provider failures return 502. Errors
-do not forward provider responses or keys. Success is cached for 15 minutes
-and missing quotes for one minute. Each process coalesces identical requests,
-limits quote requests in flight to three, and pauses new requests for one
-minute after a quota response. Search and quotes share the provider's account
-quota; this is not a shared daily budget or public access control.
-
+StockSim uses these prices for simulated trades. The server caches successful quotes for 15 minutes and histories for six hours in `back-end/.cache/`. Missing credentials and upstream rate limits return 503. Provider timeouts return 504. Backend unit tests use simulated provider responses.
 
 ### Check account persistence (#115)
 
@@ -528,14 +475,4 @@ account watchlist API returns 503.
 
 To verify against Atlas, register a test account, save AAPL twice, restart the
 backend and sign back in. AAPL should appear once. Check that a second account
-has an empty list, then remove AAPL from the first account. Add a server-side
-`ALPHA_VANTAGE_API_KEY` to verify price and daily change against the provider.
-
-### Price history and trading searched tickers
-
-`GET /api/stocks/AAPL/history` returns end-of-day closing prices (up to about 100 trading days) from Alpha Vantage `TIME_SERIES_DAILY`, using the same server-only `ALPHA_VANTAGE_API_KEY`. The quote page uses it for the Week, Month and All chart. Buy and Sell on a searched ticker use the end-of-day quote. Prices are never live.
-
-Setup for searched tickers, quotes and charts: copy `back-end/.env.example` to `back-end/.env`, set your own `ALPHA_VANTAGE_API_KEY`, then restart the backend. Never commit the key. Without a key the back end returns 503 for these routes, and the practice stocks still work. The tests use simulated responses and need no key.
-
-Limits: the free key allows 25 requests per day, shared by search, quote and history. If the provider refuses a request, the page shows an error and the quote and Buy/Sell can still work. After a back-end restart, saved results in `back-end/.cache/` (ignored by git) are reused only while fresh: quotes for 15 minutes, history for 6 hours. The back end waits up to 15 seconds for a quote or history reply and 10 seconds for a search. Practice trades stay in browser localStorage.
-
+has an empty list, then remove AAPL from the first account. Configure Alpaca as described above to verify the saved symbol’s price and daily change.

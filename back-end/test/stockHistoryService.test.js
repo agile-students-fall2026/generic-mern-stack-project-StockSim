@@ -3,24 +3,20 @@ import assert from 'node:assert/strict'
 import { createStockHistory } from '../src/services/stockHistory.js'
 
 const providerReply = (data, status = 200) => ({ status, ok: status === 200, json: async () => data })
-const day = (close) => ({ '1. open': '1', '2. high': '2', '3. low': '1', '4. close': close, '5. volume': '10' })
-const historyBody = { 'Time Series (Daily)': {
-  '2026-11-19': day('147.2500'),
-  '2026-11-17': day('145.0000'),
-  '2026-11-18': day('146.5000'),
-  'not-a-date': day('1.0'),
-  '2026-11-16': day('0'),
-} }
+const historyBody = { bars: { AAPL: [
+  { t: '2026-11-19T05:00:00Z', c: 147.25 }, { t: '2026-11-17T05:00:00Z', c: 145 },
+  { t: '2026-11-18T05:00:00Z', c: 146.5 }, { t: 'invalid', c: 1 }, { t: '2026-11-16T05:00:00Z', c: 0 },
+] } }
 
 describe('Stock history service', () => {
   it('returns ordered end-of-day closing prices, drops invalid rows and caches the result', async () => {
     let count = 0
     const now = () => Date.parse('2026-11-20T03:00:00Z')
-    const history = createStockHistory({ apiKey: 'fake-key', now, fetchFn: async (url, options) => {
+    const history = createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', now, fetchFn: async (url, options) => {
       count++
-      assert.equal(url.origin, 'https://www.alphavantage.co')
-      assert.equal(url.searchParams.get('function'), 'TIME_SERIES_DAILY')
-      assert.equal(url.searchParams.get('symbol'), 'AAPL')
+      assert.equal(url.origin, 'https://data.alpaca.markets')
+      assert.equal(url.searchParams.get('timeframe'), '1Day')
+      assert.equal(url.searchParams.get('symbols'), 'AAPL')
       assert.equal(options.redirect, 'error')
       return providerReply(historyBody)
     } })
@@ -40,19 +36,19 @@ describe('Stock history service', () => {
 
   it('handles missing configuration, unknown symbols and unusable data', async () => {
     await assert.rejects(createStockHistory({ apiKey: '' })('AAPL'), { code: 'HISTORY_NOT_CONFIGURED' })
-    await assert.rejects(createStockHistory({ apiKey: 'fake-key', fetchFn: async () => providerReply({ 'Error Message': 'Invalid API call' }) })('ZZZZ'),
+    await assert.rejects(createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => providerReply({ bars: {} }) })('ZZZZ'),
       { code: 'HISTORY_NOT_FOUND' })
-    await assert.rejects(createStockHistory({ apiKey: 'fake-key', fetchFn: async () => providerReply({ 'Time Series (Daily)': {} }) })('AAPL'),
+    await assert.rejects(createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => providerReply({ bars: null }) })('AAPL'),
       { code: 'HISTORY_UNAVAILABLE' })
-    await assert.rejects(createStockHistory({ apiKey: 'fake-key', fetchFn: async () => { throw Error('fake-key') } })('AAPL'),
+    await assert.rejects(createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => { throw Error('fake-key') } })('AAPL'),
       { code: 'HISTORY_UNAVAILABLE', message: 'Price history is temporarily unavailable.' })
   })
 
   it('stops calling the provider after a rate limit notice', async () => {
     let count = 0
-    const limited = createStockHistory({ apiKey: 'fake-key', fetchFn: async () => {
+    const limited = createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', fetchFn: async () => {
       count++
-      return providerReply({ Information: '25 requests per day' })
+      return providerReply({}, 429)
     } })
     await assert.rejects(limited('AAPL'), { code: 'HISTORY_RATE_LIMITED' })
     await assert.rejects(limited('MSFT'), { code: 'HISTORY_RATE_LIMITED' })
@@ -60,7 +56,7 @@ describe('Stock history service', () => {
   })
 
   it('reports transport timeout', async () => {
-    const history = createStockHistory({ apiKey: 'fake-key', timeoutMs: 5, fetchFn: async (_url, { signal }) =>
+    const history = createStockHistory({ apiKey: 'fake-key', apiSecret: 'fake-secret', timeoutMs: 5, fetchFn: async (_url, { signal }) =>
       new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))) })
     await assert.rejects(history('AAPL'), { code: 'HISTORY_TIMEOUT' })
   })
