@@ -9,7 +9,7 @@ const savedCopy = (name) => createDiskCache(fileURLToPath(new URL(`../../.cache/
 
 export const createSavedQuote = () => createStockQuote({ store: savedCopy('alpaca-iex-quotes') })
 
-export function createStocksRouter({ search = createStockSearch(), quote = createSavedQuote(), history = createStockHistory({ store: savedCopy('history') }) } = {}) {
+export function createStocksRouter({ search = createStockSearch(), quote = createSavedQuote(), history = createStockHistory({ store: savedCopy('alpaca-iex-history') }) } = {}) {
   const router = Router()
   router.get('/search', async (req, res, next) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
