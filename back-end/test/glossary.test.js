@@ -8,7 +8,7 @@ describe('glossary endpoints', () => {
     const response = await request(app).get('/api/glossary')
 
     expect(response.status).to.equal(200)
-    expect(response.body).to.have.length(8)
+    expect(response.body).to.have.length(20)
     expect(response.body[0]).to.include({ id: 'stock', term: 'Stock' })
   })
 
@@ -16,8 +16,9 @@ describe('glossary endpoints', () => {
     const response = await request(app).get('/api/glossary?q=order')
 
     expect(response.status).to.equal(200)
-    expect(response.body).to.have.length(1)
+    expect(response.body).to.have.length(2)
     expect(response.body[0].id).to.equal('market-order')
+    expect(response.body[1].id).to.equal('limit-order')
   })
 
   it('returns an empty list when nothing matches', async () => {

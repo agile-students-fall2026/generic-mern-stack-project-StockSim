@@ -13,10 +13,13 @@ export async function connectGlossaryStore(uri) {
   const GlossaryTerm = connection.model('GlossaryTerm', schema, 'glossaryterms')
   await GlossaryTerm.init()
 
-  // seed the starting terms the first time the collection is empty
-  const count = await GlossaryTerm.countDocuments()
-  if (count === 0) {
-    await GlossaryTerm.insertMany(glossaryTerms)
+  // save any glossary words that are not in the database yet
+  for (let index = 0; index < glossaryTerms.length; index++) {
+    const item = glossaryTerms[index]
+    const alreadySaved = await GlossaryTerm.findOne({ id: item.id })
+    if (!alreadySaved) {
+      await GlossaryTerm.create(item)
+    }
   }
 
   return {
