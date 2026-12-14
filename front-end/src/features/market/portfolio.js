@@ -68,3 +68,30 @@ export function withQuotedStocks(stocks, prices) {
     .map(([symbol, price]) => ({ symbol, name: symbol, price }))
   return [...stocks, ...quoted]
 }
+
+// Price movement for the shares currently held, between two daily closes.
+export function selectHoldingDailyMovement(shares, quote) {
+  if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(quote?.price) || quote.price <= 0 || !Number.isFinite(quote.change) || !quote.tradingDate) return null
+  const previousPrice = quote.price - quote.change
+  if (previousPrice <= 0) return null
+  return { amount: quote.change * shares, percent: quote.change / previousPrice * 100, tradingDate: quote.tradingDate }
+}
+
+// This compares the current number of shares at two consecutive closing prices.
+export function selectDailyMovement(account, quotes) {
+  const holdings = Object.entries(account.holdings).filter(([, shares]) => shares > 0)
+  if (!holdings.length) return { amount: 0, percent: 0, tradingDate: null }
+
+  let change = 0
+  let previousValue = account.cashCents / 100
+  let tradingDate = null
+  for (const [symbol, shares] of holdings) {
+    const quote = quotes[symbol]
+    const movement = selectHoldingDailyMovement(shares, quote)
+    if (!movement || (tradingDate && tradingDate !== movement.tradingDate)) return null
+    tradingDate = movement.tradingDate
+    change += movement.amount
+    previousValue += (quote.price - quote.change) * shares
+  }
+  return { amount: change, percent: previousValue > 0 ? change / previousValue * 100 : null, tradingDate }
+}
