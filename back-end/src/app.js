@@ -15,8 +15,9 @@ import { createGlossaryRouter } from './routes/glossary.js'
 import { createPortfolioRouter } from './routes/portfolio.js'
 import { createProgressRouter } from './routes/progress.js'
 import { createLeaderboardRouter } from './routes/leaderboard.js'
+import { createGroupsRouter } from './routes/groups.js'
 
-export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, leaderboardStore, search, quote = createSavedQuote() } = {}) {
+export function createApp({ userStore = createMemoryUserStore(), sessions = createSessionService(), recovery, watchlistStore, holdingStore, glossaryStore, progressStore, leaderboardStore, groupStore, search, quote = createSavedQuote() } = {}) {
   recovery ??= createPasswordRecovery({ userStore, sessions })
   const app = express()
 
@@ -81,6 +82,16 @@ export function createApp({ userStore = createMemoryUserStore(), sessions = crea
   } else {
     app.use('/api/leaderboard', (_req, res) => res.status(503).json({
       error: { code: 'LEADERBOARD_NOT_CONFIGURED', message: 'Leaderboard storage is not configured.' },
+    }))
+  }
+  if (groupStore && holdingStore) {
+    app.use('/api/groups', trustedOrigin, requireAuth(userStore, sessions), createGroupsRouter({
+      store: groupStore,
+      holdingStore,
+    }))
+  } else {
+    app.use('/api/groups', (_req, res) => res.status(503).json({
+      error: { code: 'GROUPS_NOT_CONFIGURED', message: 'Private leaderboard storage is not configured.' },
     }))
   }
   if (holdingStore) {
