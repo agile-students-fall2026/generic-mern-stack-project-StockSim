@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyAccount, executeTrade } from '../src/features/market/practice.js'
-import { selectPortfolio, selectTransactions, withinTransactionRange, withQuotedStocks } from '../src/features/market/portfolio.js'
+import { selectDailyMovement, selectHoldingDailyMovement, selectPortfolio, selectTransactions, withinTransactionRange, withQuotedStocks } from '../src/features/market/portfolio.js'
 
 const nova = { symbol: 'NOVA', name: 'Nova Labs', price: 125 }
 const date = '2026-11-04T12:00:00.000Z'
@@ -105,4 +105,78 @@ test('holdings outside the practice market are valued only from fetched quotes',
   assert.equal(view.portfolio.totalValue, 10020)
   assert.equal(view.holdings[0].averagePrice, 200)
   assert.deepEqual(withQuotedStocks([nova], { NOVA: 1 }), [nova])
+})
+
+
+test('daily movement uses current shares, previous closing prices and cash', () => {
+  const account = { ...emptyAccount, cashCents: 900000, holdings: { AAPL: 2, MSFT: 3 } }
+  const result = selectDailyMovement(account, {
+    AAPL: { price: 105, change: 5, tradingDate: '2026-12-11' },
+    MSFT: { price: 48, change: -2, tradingDate: '2026-12-11' },
+  })
+  assert.equal(result.amount, 4)
+  assert.equal(result.percent, 4 / 9350 * 100)
+  assert.equal(result.tradingDate, '2026-12-11')
+})
+
+test('daily movement avoids partial or inconsistent results', () => {
+  const account = { ...emptyAccount, holdings: { AAPL: 1, MSFT: 1 } }
+  const quote = { price: 100, change: 0, tradingDate: '2026-12-11' }
+  assert.equal(selectDailyMovement(account, { AAPL: quote }), null)
+  assert.equal(selectDailyMovement(account, { AAPL: quote, MSFT: { ...quote, change: null } }), null)
+  assert.equal(selectDailyMovement(account, { AAPL: quote, MSFT: { ...quote, tradingDate: '2026-12-10' } }), null)
+  assert.equal(selectDailyMovement(account, { AAPL: quote, MSFT: quote }).amount, 0)
+  assert.equal(selectDailyMovement(emptyAccount, {}).amount, 0)
+})
+
+
+test('individual holding daily movement uses the owned shares and prior close', () => {
+  assert.deepEqual(selectHoldingDailyMovement(3, { price: 105, change: 5, tradingDate: '2026-12-11' }), { amount: 15, percent: 5, tradingDate: '2026-12-11' })
+  assert.equal(selectHoldingDailyMovement(2, { price: 48, change: -2, tradingDate: '2026-12-11' }).amount, -4)
+  assert.equal(selectHoldingDailyMovement(2, { price: 48, change: null, tradingDate: '2026-12-11' }), null)
+  assert.equal(selectHoldingDailyMovement(0, { price: 48, change: 1, tradingDate: '2026-12-11' }), null)
+})
+
+
+test('daily portfolio movement reports an overall loss with the correct sign and cash-weighted percentage', () => {
+  const account = { ...emptyAccount, cashCents: 50000, holdings: { UP: 1, DOWN: 4 } }
+  const movement = selectDailyMovement(account, {
+    UP: { price: 22, change: 2, tradingDate: '2026-12-11' },
+    DOWN: { price: 45, change: -5, tradingDate: '2026-12-11' },
+  })
+  assert.equal(movement.amount, -18)
+  assert.equal(movement.percent, -18 / 720 * 100)
+})
+
+test('daily calculations ignore sold-out positions and leave account and quotes unchanged', () => {
+  const account = { ...emptyAccount, holdings: { HELD: 2, SOLD: 0 } }
+  const quotes = { HELD: { price: 12, change: 2, tradingDate: '2026-12-11' } }
+  const before = JSON.parse(JSON.stringify({ account, quotes }))
+  assert.equal(selectDailyMovement(account, quotes).amount, 4)
+  assert.deepEqual({ account, quotes }, before)
+})
+
+test('daily calculation rejects invalid prices, changes, share counts, and missing dates', () => {
+  const quote = { price: 100, change: 5, tradingDate: '2026-12-11' }
+  for (const invalid of [null, { ...quote, price: 0 }, { ...quote, price: -1 }, { ...quote, price: NaN },
+    { ...quote, change: Infinity }, { ...quote, change: 100 }, { ...quote, tradingDate: null }]) {
+    assert.equal(selectHoldingDailyMovement(1, invalid), null)
+    assert.equal(selectDailyMovement({ ...emptyAccount, holdings: { AAPL: 1 } }, { AAPL: invalid }), null)
+  }
+  for (const shares of [0, -1, Infinity, NaN]) assert.equal(selectHoldingDailyMovement(shares, quote), null)
+})
+
+test('daily movement handles unchanged prices and fractional price changes', () => {
+  const zero = selectHoldingDailyMovement(4, { price: 20, change: 0, tradingDate: '2026-12-11' })
+  assert.deepEqual(zero, { amount: 0, percent: 0, tradingDate: '2026-12-11' })
+  const result = selectHoldingDailyMovement(3, { price: 10.03, change: 0.02, tradingDate: '2026-12-11' })
+  assert.ok(Math.abs(result.amount - 0.06) < 1e-10)
+  assert.ok(Math.abs(result.percent - 0.02 / 10.01 * 100) < 1e-10)
+})
+
+test('daily movement covers a fully invested account without dividing by cash', () => {
+  const account = { ...emptyAccount, cashCents: 0, holdings: { AAPL: 2 } }
+  const movement = selectDailyMovement(account, { AAPL: { price: 110, change: 10, tradingDate: '2026-12-11' } })
+  assert.equal(movement.amount, 20)
+  assert.equal(movement.percent, 10)
 })

@@ -7,7 +7,7 @@ import LessonSuggestions from '../../features/learn/LessonSuggestions.jsx'
 
 function PortfolioPage() {
   const state = usePortfolio()
-  const { holdings, portfolio, holdingsValue } = state
+  const { holdings, portfolio, holdingsValue, dailyMovement } = state
   return (
     <>
       <PageIntro
@@ -27,6 +27,13 @@ function PortfolioPage() {
           <p className="mt-1 font-[650]">
             Since starting {formatSignedMoney(portfolio.changeAmount)} ({formatSignedPercent(portfolio.changePercent)})
           </p>
+          <div className="mt-4 rounded-xl bg-hover p-4">
+            <p className="text-sm font-semibold">Daily movement of current holdings</p>
+            {dailyMovement ? <p className={`mt-1 font-semibold ${dailyMovement.amount > 0 ? 'text-green-800' : dailyMovement.amount < 0 ? 'text-red-700' : 'text-muted'}`}>
+              {formatSignedMoney(dailyMovement.amount)}{dailyMovement.percent !== null && ` (${formatSignedPercent(dailyMovement.percent)})`}
+            </p> : <p className="mt-1 text-muted">Daily movement unavailable</p>}
+            <p className="mt-1 text-sm text-muted">{dailyMovement?.tradingDate ? `End-of-day prices through ${dailyMovement.tradingDate}. ` : ''}Based on shares currently held; excludes gains or losses from shares sold.</p>
+          </div>
           <Link
             to="/portfolio/performance"
             className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[2rem] border border-border px-6 py-3.5 font-[650] text-ink no-underline hover:bg-hover"
@@ -67,6 +74,9 @@ function PortfolioPage() {
                       </div>
                       <p className="mt-1 text-sm text-muted">
                         {holding.shares} shares · Gain {gain === null ? 'unavailable' : formatSignedMoney(gain)}
+                      </p>
+                      <p className={`mt-1 text-sm ${holding.dailyMovement?.amount > 0 ? 'text-green-800' : holding.dailyMovement?.amount < 0 ? 'text-red-700' : 'text-muted'}`}>
+                        Daily movement: {holding.dailyMovement ? `${formatSignedMoney(holding.dailyMovement.amount)} (${formatSignedPercent(holding.dailyMovement.percent)})` : 'Unavailable'}
                       </p>
                     </Link>
                   </li>

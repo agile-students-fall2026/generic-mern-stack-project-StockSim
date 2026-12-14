@@ -53,12 +53,20 @@ function HoldingDetailPage() {
           <dd className="font-[650]">{formatMoney(holding.latestPrice)}</dd>
         </div>
         <div className="flex items-baseline justify-between rounded-xl border border-border p-4">
+          <dt className="text-muted">Daily movement</dt>
+          <dd className={`font-[650] ${holding.dailyMovement?.amount > 0 ? 'text-green-800' : holding.dailyMovement?.amount < 0 ? 'text-red-700' : 'text-muted'}`}>
+            {holding.dailyMovement ? `${formatSignedMoney(holding.dailyMovement.amount)} (${formatSignedPercent(holding.dailyMovement.percent)})` : 'Unavailable'}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between rounded-xl border border-border p-4">
           <dt className="text-muted">Gain / loss</dt>
           <dd className="font-[650]">
             {gain === null || gainPercent === null ? 'Unavailable' : `${formatSignedMoney(gain)} (${formatSignedPercent(gainPercent)})`}
           </dd>
         </div>
       </dl>
+
+      <p className="mt-3 text-sm text-muted">Daily movement compares the latest two end-of-day prices for the shares currently held{holding.dailyMovement?.tradingDate ? `, through ${holding.dailyMovement.tradingDate}` : ''}.</p>
 
       <div className="mt-8 flex flex-col gap-3">
         <Link
