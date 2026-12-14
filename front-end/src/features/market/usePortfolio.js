@@ -20,5 +20,5 @@ export default function usePortfolio() {
   const error = (db.authenticated && db.error) || market.error || (!loading && values.unpricedSymbols.length
     ? `Prices are unavailable for ${values.unpricedSymbols.join(', ')}. Your saved holdings have not changed. ${reason}`.trim()
     : null)
-  return { ...market, loading, ...values, error, transactions: selectTransactions(account, stocks) }
+  return { ...market, loading, ...values, error, account, transactions: selectTransactions(account, stocks) }
 }
