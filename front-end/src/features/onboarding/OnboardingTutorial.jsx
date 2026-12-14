@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const steps = [
   { title: 'Welcome to StockSim', text: 'Practice investing with $10,000 in virtual cash. Your trades use virtual money.' },
@@ -15,9 +15,22 @@ export default function OnboardingTutorial({ userId }) {
   const storageKey = `stocksim:tutorial:${userId}`
   const [step, setStep] = useState(() => readCompleted(storageKey) ? null : 0)
   const actionRef = useRef(null)
+  const dialogRef = useRef(null)
+  const returnFocusRef = useRef(null)
+
+  const finish = useCallback(() => {
+    try { localStorage.setItem(storageKey, 'done') } catch { /* Storage may be unavailable. */ }
+    setStep(null)
+    const target = returnFocusRef.current
+    returnFocusRef.current = null
+    if (target?.isConnected) target.focus()
+  }, [storageKey])
 
   useEffect(() => {
-    const replay = () => setStep(0)
+    const replay = () => {
+      returnFocusRef.current = document.activeElement
+      setStep(0)
+    }
     window.addEventListener('stocksim:replay-tutorial', replay)
     return () => window.removeEventListener('stocksim:replay-tutorial', replay)
   }, [])
@@ -26,26 +39,33 @@ export default function OnboardingTutorial({ userId }) {
     if (step === null) return undefined
     actionRef.current?.focus()
     function handleKey(event) {
-      if (event.key === 'Escape') finish()
-    }
-    function finish() {
-      try { localStorage.setItem(storageKey, 'done') } catch { /* Storage may be unavailable. */ }
-      setStep(null)
+      if (event.key === 'Escape') {
+        finish()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const buttons = [...dialogRef.current.querySelectorAll('button:not(:disabled)')]
+      const first = buttons[0]
+      const last = buttons.at(-1)
+      if (event.shiftKey && (document.activeElement === first || !dialogRef.current.contains(document.activeElement))) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current.contains(document.activeElement))) {
+        event.preventDefault()
+        first?.focus()
+      }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [step, storageKey])
+  }, [step, finish])
 
-  function finish() {
-    try { localStorage.setItem(storageKey, 'done') } catch { /* Storage may be unavailable. */ }
-    setStep(null)
-  }
+
 
   if (step === null) return null
   const current = steps[step]
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-6">
-      <section role="dialog" aria-modal="true" aria-labelledby="tutorial-title" aria-describedby="tutorial-description" className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="tutorial-title" aria-describedby="tutorial-description" className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl">
         <p className="text-sm font-semibold text-muted">Step {step + 1} of {steps.length}</p>
         <h2 id="tutorial-title" className="mt-2 text-2xl font-semibold">{current.title}</h2>
         <p id="tutorial-description" className="mt-4 text-muted">{current.text}</p>
