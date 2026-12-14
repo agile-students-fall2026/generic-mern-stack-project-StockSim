@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import PageIntro from '../../components/layout/PageIntro.jsx'
 import Modal from '../../components/ui/Modal.jsx'
 import { formatSignedPercent } from '../../components/ui/format.js'
@@ -151,6 +152,13 @@ function LeaderboardPage() {
           </>
         )}
       </section>
+
+      <Link
+        to="/leaderboard/groups"
+        className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-[2rem] border border-border px-6 py-3.5 font-[650] text-ink no-underline hover:bg-hover"
+      >
+        Friends leaderboards
+      </Link>
 
       <h2 className="mt-6 text-sm font-[650] tracking-[0.08em] text-muted uppercase">All time</h2>
 

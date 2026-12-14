@@ -11,6 +11,8 @@ import AuthPage from './pages/auth/AuthPage.jsx'
 import PasswordRecoveryPage from './pages/auth/PasswordRecoveryPage.jsx'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx'
 import LeaderboardPage from './pages/leaderboard/LeaderboardPage.jsx'
+import GroupsPage from './pages/leaderboard/GroupsPage.jsx'
+import GroupPage from './pages/leaderboard/GroupPage.jsx'
 import GlossaryPage from './pages/learn/GlossaryPage.jsx'
 import LearnLayout from './pages/learn/LearnLayout.jsx'
 import LearnPage from './pages/learn/LearnPage.jsx'
@@ -65,6 +67,8 @@ function App() {
             <Route path=":lessonId" element={<LessonPage />} />
           </Route>
           <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="leaderboard/groups" element={<GroupsPage />} />
+          <Route path="leaderboard/groups/:code" element={<GroupPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="account/profile" element={<ProfilePage />} />
           <Route path="account/reset-password" element={<PasswordRecoveryPage accountMode />} />
