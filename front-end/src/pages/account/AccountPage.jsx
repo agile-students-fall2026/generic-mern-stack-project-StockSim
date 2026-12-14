@@ -50,9 +50,9 @@ function AccountPage() {
         <Link to="/account/achievements" className={menuButtonClass}>
           Achievements
         </Link>
-        <Link to="/learn" className={menuButtonClass}>
+        <button type="button" onClick={() => window.dispatchEvent(new Event('stocksim:replay-tutorial'))} className={`${menuButtonClass} cursor-pointer bg-surface`}>
           Replay tutorial
-        </Link>
+        </button>
         <Link to="/leaderboard" className={menuButtonClass}>
           Leaderboard privacy
         </Link>
