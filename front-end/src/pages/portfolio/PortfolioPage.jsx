@@ -3,6 +3,7 @@ import PageIntro from '../../components/layout/PageIntro.jsx'
 import { formatMoney, formatSignedMoney, formatSignedPercent } from '../../components/ui/format.js'
 import usePortfolio from '../../features/market/usePortfolio.js'
 import MarketState from '../../features/market/MarketState.jsx'
+import LessonSuggestions from '../../features/learn/LessonSuggestions.jsx'
 
 function PortfolioPage() {
   const state = usePortfolio()
@@ -81,6 +82,8 @@ function PortfolioPage() {
         >
           Transaction history
         </Link>
+
+        <LessonSuggestions activity="portfolio" />
       </>}
     </>
   )

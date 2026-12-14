@@ -4,6 +4,7 @@ import PageIntro from '../../components/layout/PageIntro.jsx'
 import MarketSearch from '../../features/market/MarketSearch.jsx'
 import { fetchQuote } from '../../features/market/quotes.js'
 import { money } from '../../features/market/market.js'
+import LessonSuggestions from '../../features/learn/LessonSuggestions.jsx'
 
 const popularStocks = [
   { symbol: 'AAPL', name: 'Apple Inc.' },
@@ -56,6 +57,7 @@ function MarketPage() {
         </Link></li>
       })}
     </ul></section>}
+    <LessonSuggestions activity="searching" />
   </>
 }
 
