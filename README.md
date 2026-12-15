@@ -437,6 +437,10 @@ change application data. A missing URI or failed connection makes the command
 fail without printing database credentials. It is separate from `npm test`, so
 normal backend tests do not require an Atlas account or external network access.
 
+### Company information
+
+Set `FMP_API_KEY` in `back-end/.env` to enable company profiles on the stock quote page. `GET /api/stocks/AAPL/profile` returns available company name, description, sector, industry, exchange, country and website from Financial Modeling Prep. Successful profiles are cached in memory for 24 hours. A missing profile or provider failure does not prevent quotes or practice trading. The provider key stays on the backend.
+
 ### Stock market data
 
 Set `ALPACA_API_KEY` and `ALPACA_API_SECRET` in `back-end/.env` to the credentials for your Alpaca paper account and restart the backend. StockSim uses the paper asset catalog and the IEX market data feed. Keep both values on the server. Vite forwards the frontend’s `/api` requests to the backend.
