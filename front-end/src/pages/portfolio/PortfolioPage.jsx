@@ -21,12 +21,24 @@ function PortfolioPage() {
         <section aria-label="Portfolio summary" className="rounded-2xl border border-border p-6">
           <p className="text-sm font-[650] tracking-[0.08em] text-muted uppercase">Total portfolio value</p>
           <p className="mt-2 text-4xl font-semibold tracking-[-0.04em]">{formatMoney(portfolio.totalValue)}</p>
-          <p className="mt-2 text-muted">
-            Cash {formatMoney(portfolio.cash)} + holdings {formatMoney(holdingsValue)}
+          <p className="mt-1 text-sm text-muted">
+            Since starting{' '}
+            {Number.isFinite(portfolio.changeAmount) && Number.isFinite(portfolio.changePercent) ? (
+              <span className={`font-semibold tabular-nums ${portfolio.changeAmount > 0 ? 'text-green-800' : portfolio.changeAmount < 0 ? 'text-red-700' : 'text-muted'}`}>
+                {portfolio.changeAmount === 0 ? '$0.00 (0.00%)' : `${formatSignedMoney(portfolio.changeAmount)} (${formatSignedPercent(portfolio.changePercent)})`}
+              </span>
+            ) : <span className="font-semibold">Unavailable</span>}
           </p>
-          <p className="mt-1 font-[650]">
-            Since starting {formatSignedMoney(portfolio.changeAmount)} ({formatSignedPercent(portfolio.changePercent)})
-          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
+            <div className="min-w-0">
+              <dt className="text-sm text-muted">Cash</dt>
+              <dd className="mt-1 break-words font-semibold tabular-nums">{formatMoney(portfolio.cash)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-sm text-muted">Holdings</dt>
+              <dd className="mt-1 break-words font-semibold tabular-nums">{formatMoney(holdingsValue)}</dd>
+            </div>
+          </dl>
           <div className="mt-4 rounded-xl bg-hover p-4">
             <p className="text-sm font-semibold">Daily movement of current holdings</p>
             {dailyMovement ? <p className={`mt-1 font-semibold ${dailyMovement.amount > 0 ? 'text-green-800' : dailyMovement.amount < 0 ? 'text-red-700' : 'text-muted'}`}>
@@ -34,11 +46,11 @@ function PortfolioPage() {
             </p> : <p className="mt-1 text-muted">Daily movement unavailable</p>}
             <p className="mt-1 text-sm text-muted">{dailyMovement?.tradingDate ? `End-of-day prices through ${dailyMovement.tradingDate}. ` : ''}Based on shares currently held; excludes gains or losses from shares sold.</p>
           </div>
-          <Link
+           <Link
             to="/portfolio/performance"
-            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-[2rem] border border-border px-6 py-3.5 font-[650] text-ink no-underline hover:bg-hover"
+            className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-md text-sm font-semibold text-ink underline underline-offset-4 hover:text-muted focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            View performance
+            View performance <span aria-hidden="true">→</span>
           </Link>
         </section>
 
