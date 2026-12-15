@@ -4,6 +4,7 @@ import SaveCompanyButton from '../../features/market/SaveCompanyButton.jsx'
 import PageIntro from '../../components/layout/PageIntro.jsx'
 import PriceChart from '../../features/market/PriceChart.jsx'
 import useHistory from '../../features/market/useHistory.js'
+import CompanyProfile from '../../features/market/CompanyProfile.jsx'
 
 const messages = {
   QUOTE_NOT_FOUND: 'No end-of-day quote was found for this ticker.',
@@ -70,6 +71,7 @@ function CompanyQuote({ symbol }) {
       <Link to={`/market/${encodeURIComponent(symbol)}/buy`} className="rounded-xl bg-accent px-5 py-4 text-center font-semibold no-underline">Buy</Link>
       <Link to={`/market/${encodeURIComponent(symbol)}/sell`} className="rounded-xl border border-border px-5 py-4 text-center font-semibold no-underline">Sell</Link>
     </div>}
+    <CompanyProfile symbol={symbol} />
   </>
 }
 
