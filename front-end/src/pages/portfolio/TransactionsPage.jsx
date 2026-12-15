@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import BackLink from '../../components/ui/BackLink.jsx'
 import { formatMoney } from '../../components/ui/format.js'
-import usePortfolio from '../../features/market/usePortfolio.js'
+import useTransactionHistory from '../../features/market/useTransactionHistory.js'
 import MarketState from '../../features/market/MarketState.jsx'
 import { withinTransactionRange } from '../../features/market/portfolio.js'
 
@@ -14,7 +14,7 @@ const dateRanges = [
 ]
 
 function TransactionsPage() {
-  const state = usePortfolio()
+  const state = useTransactionHistory()
   const [tradeType, setTradeType] = useState('All')
   const [range, setRange] = useState('ALL')
 

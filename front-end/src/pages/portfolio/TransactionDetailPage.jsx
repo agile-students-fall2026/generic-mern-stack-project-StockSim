@@ -1,13 +1,13 @@
 import { useParams } from 'react-router'
 import BackLink from '../../components/ui/BackLink.jsx'
 import { formatMoney } from '../../components/ui/format.js'
-import usePortfolio from '../../features/market/usePortfolio.js'
+import useTransactionHistory from '../../features/market/useTransactionHistory.js'
 import MarketState from '../../features/market/MarketState.jsx'
 import usePageHeading from '../../features/market/usePageHeading.js'
 
 function TransactionDetailPage() {
   const { transactionId } = useParams()
-  const state = usePortfolio()
+  const state = useTransactionHistory()
   const transaction = state.transactions.find((t) => t.id === transactionId)
   usePageHeading(state.loading ? null : transaction ? 'Transaction details' : 'Transaction not found')
 
