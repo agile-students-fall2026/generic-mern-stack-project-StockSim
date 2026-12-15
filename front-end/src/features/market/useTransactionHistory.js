@@ -4,6 +4,13 @@ import portfolioApi from '../../services/portfolioApi.js'
 export default function useTransactionHistory() {
   const [state, setState] = useState({ transactions: [], loading: true, error: null })
 
+  const [attempt, setAttempt] = useState(0)
+
+  function retry() {
+    setState({ transactions: [], loading: true, error: null })
+    setAttempt((current) => current + 1)
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     portfolioApi.trades({ signal: controller.signal }).then((trades) => {
@@ -25,7 +32,7 @@ export default function useTransactionHistory() {
     })
 
     return () => controller.abort()
-  }, [])
+  }, [attempt])
 
-  return state
+  return { ...state, retry }
 }
