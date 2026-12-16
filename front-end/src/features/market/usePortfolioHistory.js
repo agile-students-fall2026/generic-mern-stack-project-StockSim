@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchHistory } from './history.js'
-import { buildPortfolioHistory } from './portfolioHistory.js'
+import { buildPortfolioHistory, loadPortfolioHistories } from './portfolioHistory.js'
 
 export default function usePortfolioHistory(account, enabled) {
   const [state, setState] = useState({ loading: false, points: [], error: null })
@@ -11,9 +11,8 @@ export default function usePortfolioHistory(account, enabled) {
       setState({ loading: true, points: [], error: null })
       try {
         const symbols = [...new Set(account.trades.map(trade => trade.symbol))]
-        const histories = {}
         // The server limits concurrent requests. Sequential loading also avoids rate spikes.
-        for (const symbol of symbols) histories[symbol] = (await fetchHistory(symbol, controller.signal)).points
+        const histories = await loadPortfolioHistories(symbols, account, symbol => fetchHistory(symbol, controller.signal))
         const points = buildPortfolioHistory(account.trades, histories, account)
         if (!controller.signal.aborted) setState({ loading: false, points, error: null })
       } catch (error) {

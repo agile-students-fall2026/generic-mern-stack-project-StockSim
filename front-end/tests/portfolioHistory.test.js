@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPortfolioHistory, filterPortfolioHistory } from '../src/features/market/portfolioHistory.js'
+import { buildPortfolioHistory, filterPortfolioHistory, loadPortfolioHistories } from '../src/features/market/portfolioHistory.js'
 
 const trades = [
   { symbol: 'AAPL', side: 'buy', shares: 2, totalCents: 20000, date: '2026-12-07T15:00:00Z' },
@@ -31,4 +31,30 @@ test('filters periods by date and handles empty history', () => {
   assert.deepEqual(filterPortfolioHistory(points, '1W'), [points[2]])
   assert.deepEqual(filterPortfolioHistory(points, 'ALL'), points)
   assert.deepEqual(filterPortfolioHistory([], '1M'), [])
+})
+
+test('keeps available chart points when a fully sold symbol is missing history', async () => {
+  const soldTrades = [
+    trades[0],
+    { symbol: 'MSFT', side: 'buy', shares: 1, totalCents: 5000, date: '2026-12-07T16:00:00Z' },
+    { symbol: 'MSFT', side: 'sell', shares: 1, totalCents: 6000, date: '2026-12-08T15:00:00Z' },
+    trades[1],
+  ]
+  const soldAccount = { holdings: { AAPL: 1 }, cashCents: 993000 }
+  const missing = Object.assign(new Error('not found'), { code: 'HISTORY_NOT_FOUND' })
+  const loaded = await loadPortfolioHistories(['AAPL', 'MSFT'], soldAccount, async symbol => {
+    if (symbol === 'MSFT') throw missing
+    return { points: histories[symbol] }
+  })
+  assert.deepEqual(loaded, { AAPL: histories.AAPL, MSFT: [] })
+  assert.deepEqual(buildPortfolioHistory(soldTrades, loaded, soldAccount), [
+    { date: '2026-12-08', value: 10030 }, { date: '2026-12-09', value: 10050 },
+  ])
+})
+
+test('rethrows non-404 and current-holding history failures', async () => {
+  const missing = Object.assign(new Error('not found'), { code: 'HISTORY_NOT_FOUND' })
+  const limited = Object.assign(new Error('rate limited'), { code: 'HISTORY_RATE_LIMITED' })
+  await assert.rejects(loadPortfolioHistories(['MSFT'], { holdings: {} }, async () => { throw limited }), /rate limited/)
+  await assert.rejects(loadPortfolioHistories(['MSFT'], { holdings: { MSFT: 1 } }, async () => { throw missing }), /not found/)
 })
