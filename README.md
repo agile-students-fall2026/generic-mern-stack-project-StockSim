@@ -199,6 +199,11 @@ For deployment, serve the frontend and reverse-proxy `/api` to Express on the
 same HTTPS origin, with the backend's production configuration below. The Vite
 proxy is a local development/preview facility, not the production server.
 
+On the StockSim Droplet, pushes to `master` deploy after the GitHub Actions backend and frontend checks pass. The deploy job packages the tested source and frontend build, then sends them over SSH using the `STOCKSIM_DEPLOY_SSH_KEY` and `STOCKSIM_DEPLOY_HOST_KEY` repository secrets. A restricted Droplet account invokes `/usr/local/sbin/stocksim-deploy`, which rejects stale revisions, installs production dependencies, switches releases and restores the previous release if the backend health check fails. Production environment settings remain on the Droplet in `/etc/stocksim/backend.env`.
+
+The installed deployment script is maintained separately from the application release. After reviewing changes to `deploy/stocksim-deploy.sh`, an administrator must install the updated script at `/usr/local/sbin/stocksim-deploy` on the Droplet. The server retains recent releases for rollback.
+
+
 ### Account registration (#77)
 
 `POST /api/auth/register` accepts a JSON object with these required fields:
