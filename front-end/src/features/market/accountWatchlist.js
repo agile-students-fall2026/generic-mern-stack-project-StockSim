@@ -1,8 +1,21 @@
+const unavailableMessage = 'Watchlist is unavailable. Try again.'
+
 export async function watchlistRequest(path = '', options) {
-  const response = await fetch(`/api/watchlist${path}`, options)
+  let response
+  try {
+    response = await fetch(`/api/watchlist${path}`, options)
+  } catch (error) {
+    if (options?.signal?.aborted) throw error
+    throw new Error(unavailableMessage, { cause: error })
+  }
+
   if (response.status === 204) return null
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error?.message || 'Watchlist is unavailable.')
+  const data = await response.json().catch(error => {
+    if (options?.signal?.aborted) throw error
+    return null
+  })
+  if (!response.ok) throw new Error(data?.error?.message || unavailableMessage)
+  if (data === null) throw new Error(unavailableMessage)
   return data
 }
 
