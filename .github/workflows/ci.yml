@@ -64,10 +64,32 @@ jobs:
         working-directory: front-end
         run: npm run build
 
+  docker:
+    name: Build and smoke-test backend container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t stocksim-ci back-end
+
+      - name: Check container health
+        run: |
+          set -eu
+          docker run -d --name stocksim-ci -e NODE_ENV=development -p 127.0.0.1:13001:3001 stocksim-ci
+          trap 'docker logs stocksim-ci; docker rm -f stocksim-ci' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:13001/api/health; then exit 0; fi
+            sleep 2
+          done
+          echo 'Container failed its health check' >&2
+          exit 1
+
   deploy:
     name: Deploy master to Droplet
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [backend, frontend]
+    needs: [backend, frontend, docker]
     runs-on: ubuntu-latest
     concurrency:
       group: stocksim-production-deploy
@@ -94,7 +116,7 @@ jobs:
       - name: Package tested release
         run: |
           printf '%s\n' "$GITHUB_SHA" > revision
-          tar -czf "$RUNNER_TEMP/stocksim-release.tar.gz" revision back-end/src back-end/package.json back-end/package-lock.json front-end/dist
+          tar -czf "$RUNNER_TEMP/stocksim-release.tar.gz" revision back-end/src back-end/package.json back-end/package-lock.json back-end/Dockerfile back-end/.dockerignore front-end/dist
 
       - name: Deploy with restricted SSH key
         env:
