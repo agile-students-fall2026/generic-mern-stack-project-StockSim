@@ -13,9 +13,17 @@ test('returns end-of-day history for the requested symbol', async () => {
   assert.deepEqual(await fetchHistory('AAPL'), good)
 })
 
-test('shows a clear message for known backend errors', async () => {
+test('shows a clear message and code for known backend errors', async () => {
+  reply({ error: { code: 'HISTORY_NOT_FOUND' } }, false)
+  const missing = await fetchHistory('AAPL').catch(error => error)
+  assert.equal(missing.message, 'No end-of-day price history was found for this ticker.')
+  assert.equal(missing.code, 'HISTORY_NOT_FOUND')
+
   reply({ error: { code: 'HISTORY_RATE_LIMITED' } }, false)
-  await assert.rejects(fetchHistory('AAPL'), /request limit/)
+  const limited = await fetchHistory('AAPL').catch(error => error)
+  assert.match(limited.message, /request limit/)
+  assert.equal(limited.code, 'HISTORY_RATE_LIMITED')
+
   reply({ error: { code: 'SOMETHING_ELSE' } }, false)
   await assert.rejects(fetchHistory('AAPL'), /unavailable/)
 })

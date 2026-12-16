@@ -1,0 +1,65 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend lint and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: back-end/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: back-end
+        run: npm ci --ignore-scripts
+
+      - name: Lint backend
+        working-directory: back-end
+        run: npm run lint
+
+      - name: Test backend
+        working-directory: back-end
+        run: npm test
+
+  frontend:
+    name: Frontend lint, tests, and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front-end/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: front-end
+        run: npm ci --ignore-scripts
+
+      - name: Lint frontend
+        working-directory: front-end
+        run: npm run lint
+
+      - name: Test frontend
+        working-directory: front-end
+        run: node --test tests/*.test.js
+
+      - name: Build frontend
+        working-directory: front-end
+        run: npm run build

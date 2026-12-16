@@ -20,7 +20,8 @@ export async function fetchHistory(symbol, signal) {
   }
   if (!response.ok) {
     const code = data?.error?.code
-    throw new Error(Object.hasOwn(messages, code) ? messages[code] : unavailable)
+    const message = Object.hasOwn(messages, code) ? messages[code] : unavailable
+    throw Object.assign(new Error(message), { code })
   }
   const valid = Array.isArray(data?.points) && data.points.length >= 2 && data.points.every(
     (point) => typeof point?.date === 'string' && Number.isFinite(point.price) && point.price > 0,

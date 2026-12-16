@@ -1,5 +1,18 @@
 const tradingDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
 
+export async function loadPortfolioHistories(symbols, account, loadHistory) {
+  const histories = {}
+  for (const symbol of symbols) {
+    try {
+      histories[symbol] = (await loadHistory(symbol)).points
+    } catch (error) {
+      if (error.name === 'AbortError' || error.code !== 'HISTORY_NOT_FOUND' || (account.holdings[symbol] || 0) > 0) throw error
+      histories[symbol] = []
+    }
+  }
+  return histories
+}
+
 // Reconstruct closing values only when every owned symbol has a price on that date.
 export function buildPortfolioHistory(trades, histories, currentAccount) {
   const ordered = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date))
