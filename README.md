@@ -1,5 +1,7 @@
 # StockSim
 
+[Open the live StockSim application](https://162-243-219-9.sslip.io/)
+
 StockSim is a mobile web app for practicing investing with virtual money, without putting real savings at risk.
 
 ## Product Vision
