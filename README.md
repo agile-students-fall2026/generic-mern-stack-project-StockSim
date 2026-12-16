@@ -56,6 +56,13 @@ Sprint 3 roles:
 - Hanzalah Siraj - GitHub: [hanza-siraj](https://github.com/hanza-siraj)
 - Abhishek Subedi - GitHub: [zho29](https://github.com/zho29)
 
+Sprint 4 roles:
+
+- Hanzalah Siraj - Product Owner, GitHub: [hanza-siraj](https://github.com/hanza-siraj)
+- Abhishek Subedi - Scrum Master, GitHub: [zho29](https://github.com/zho29)
+- Sam Fiallos - GitHub: [samthropic](https://github.com/samthropic)
+- Brittany (Yutong) Liu - GitHub: [brittany660016](https://github.com/brittany660016)
+
 
 ## Contributing
 
